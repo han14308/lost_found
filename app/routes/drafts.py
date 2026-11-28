@@ -5,6 +5,7 @@ from pathlib import Path
 from typing import Literal
 
 from fastapi import APIRouter, File, Form, HTTPException, UploadFile
+from fastapi.responses import FileResponse
 from langgraph.types import Command
 from PIL import Image
 from pillow_heif import register_heif_opener
@@ -61,15 +62,26 @@ def create_draft(date: str = Form(...), place: str = Form(...), finder_name: str
         Path(photo_path).write_bytes(data) # 담당자 두명이 같은 이미지로 쓰면 덮어써지지만 접수번호로 저장하면 안겹침
     report = {"date": date, "place": place, "finder_name": finder_name, "org": org, "tel": tel,
               "category_main": category_main,
-              "category_sub": category_sub, "memo": memo, "checks": checks}
+              "category_sub": category_sub, "memo": memo, "checks": checks,
+              "photo_url": f"/api/drafts/{thread_id}/photo" if photo_path else ""}   # 공고에 붙는 사진 주소
     jobs.submit(thread_id, {"report": report, "photo_path": photo_path, "handoffs": []}, # 1. 전엔 invoke로 직접실행했는데 이제 대기열에 넣기만 하고 초안이 금방 나옴
                 title=memo[:30] or category_main or "습득물", place=place, date=date)
+    # 작업의 photo_path는 일부러 안 넣음: 가리기 전 원본이 화면에 나가지 않게. 가린 경로는 처리 후 jobs.run이 채움
     return {"thread_id": thread_id, "status": "queued"} # 2. 그래프 끝날때 까지 안기다리게 할 수 있게 접수번호만 바로 돌려준다.
 
 
 @router.get("/drafts")
 def list_drafts():
     return sorted(jobs.JOBS.values(), key=lambda j: j["created"], reverse=True) # 작업을 만든 시각 기준 최신순으로 돌려줌
+
+
+@router.get("/drafts/{thread_id}/photo")
+def get_photo(thread_id: str):
+    """VLM에 보낸 사진(개인정보를 가린 것)만 돌려준다. 원본은 uploads/에 있어도 화면에 내보내지 않음."""
+    path = jobs.JOBS.get(thread_id, {}).get("photo_path")
+    if not path or not Path(path).exists():
+        raise HTTPException(404, "사진이 없습니다.")
+    return FileResponse(path)
 
 
 @router.get("/drafts/{thread_id}") # thread_id 없으면 오류

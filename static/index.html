@@ -58,7 +58,8 @@
     <div class="path" id="rv-path"></div>
     <div class="draft-text"><h4>상세내용 초안 <span class="agent-label">표준 문구 + 공개 특징</span></h4><p id="rv-content"></p></div>
     <div class="two-col">
-      <div class="pcard human"><h4>담당자가 입력한 것</h4><div class="sub">등록할 때 적은 메모·체크 사항과 사진 판독 결과</div><dl id="rv-human"></dl></div>
+      <div class="pcard human"><h4>담당자가 입력한 것</h4><div class="sub">등록할 때 적은 메모·체크 사항과 사진 판독 결과</div>
+        <div id="rv-photo" style="margin-bottom:14px"></div><dl id="rv-human"></dl></div>
       <div class="pcard agent"><h4>에이전트가 확인 요청한 것 <span class="chk-count" id="rv-count"></span></h4>
         <div class="sub">실물을 보고 확인한 항목에 체크하세요. 고칠 게 있으면 아래 값을 바꾸거나 수정 요청하세요.</div><ul class="chk-list" id="rv-checks"></ul></div>
     </div>
@@ -145,6 +146,8 @@ function openReview(id) {
   $("rv-path").innerHTML = (j.path || []).map((p) => `<span>${esc(p)}</span>`).join(" → ") + (j.revisions ? ` <small>(수정 요청 ${j.revisions}회)</small>` : "");
   const n = d.notice, special = n.content.split("특이사항 : ")[1] || "";
   $("rv-content").innerHTML = esc(n.content.slice(0, n.content.length - special.length)) + `<mark>${esc(special)}</mark>`;
+  $("rv-photo").innerHTML = j.photo_path ? `<img class="photo" style="height:220px;object-fit:contain" src="/api/drafts/${j.thread_id}/photo" alt="등록 사진 (개인정보 가림)">
+    <div class="hint">에이전트에게 보낸 사진입니다. 신분증·카드의 번호·이름·얼굴은 가려서 보냅니다.</div>` : "";
   $("rv-human").innerHTML = `<dt>특징 메모</dt><dd>${esc(j.memo) || '<span class="hint">없음</span>'}</dd>
     <dt>체크 사항</dt><dd>${j.checks?.length ? `<div class="chips">${j.checks.map((c) => `<span>${esc(c)}</span>`).join("")}</div>` : '<span class="hint">없음</span>'}</dd>
     <dt>사진 판독</dt><dd>${esc(j.photo_desc) || '<span class="hint">사진 없음</span>'}</dd>`;
@@ -204,7 +207,7 @@ async function addCard(j) {
   const n = (await (await fetch(`/api/notices/${j.notice_id}`)).json()).data;
   $("list").querySelector(".empty")?.remove();
   const feats = Object.entries(n.features || {}).map(([k, v]) => `${esc(k)} ${esc(v)}`).join(" · ");
-  $("list").insertAdjacentHTML("afterbegin", `<div class="card"><div class="img-ready">이미지 준비중입니다.</div>
+  $("list").insertAdjacentHTML("afterbegin", `<div class="card">${n.photo ? `<img class="photo" src="${esc(n.photo)}" alt="${esc(n.item_name)}" onerror="this.outerHTML='<div class=img-ready>이미지 준비중입니다.</div>'">` : '<div class="img-ready">이미지 준비중입니다.</div>'}
     <div class="card-tit">${esc(n.item_name)}</div>
     <div class="kv" style="border:0;padding-bottom:0"><strong>색상</strong><span>${esc(n.color || "")}</span></div>
     <div class="kv"><strong>분류</strong><span>${esc([n.category, n.sub_category].filter(Boolean).join(" > "))}</span></div>

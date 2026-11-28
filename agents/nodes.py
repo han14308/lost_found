@@ -15,6 +15,7 @@ from agents.categories import (ALWAYS_PRIVATE, ALWAYS_VERIFY, CATEGORIES, COLORS
                                handover_for, notice_text, template_for)
 from agents.state import handoff
 from mcp_server.client import call_tool, mask
+from ocr.mask import mask_photo
 
 load_dotenv(find_dotenv())
 MODEL = os.getenv("MCP_LAB_MODEL", "gpt-6-luna")
@@ -33,20 +34,25 @@ VLM_PROMPT = ("습득물 사진 판독 담당입니다. 사진에 실제로 보�
               "형식: '모델 추정: 제조사 모델명 (근거: ...)'. 확신이 없으면 후보 1~2개와 근거를 쓰세요.")
 
 
-def describe_photo(photo_path: str | None) -> str:
-    """사진에서 보이는 특징을 글로 바꾼다. 실패해도 메모로 계속 진행하도록 사유를 글로 돌려준다."""
+def describe_photo(photo_path: str | None) -> tuple[str, str | None]:
+    """사진 속 개인정보를 가린 뒤, 가린 사진으로 특징을 판독한다. 반환: (판독 글, 가린 사진 경로)
+    사진이 밖(OpenAI)으로 나가는 유일한 곳이라 가리기를 여기서 한다 → 어디서 불러도 가리기가 빠지지 않음."""
     if not photo_path:
-        return ""
-    mime = mimetypes.guess_type(photo_path)[0] or "image/jpeg"
-    data = base64.b64encode(Path(photo_path).read_bytes()).decode()
+        return "", None
+    try:
+        masked, _ = mask_photo(photo_path)        # 가릴 게 없으면 원본 경로를 그대로 돌려줌
+    except Exception as e:                        # 가리기에 실패하면 원본을 보내지도, 보여 주지도 않음
+        return f"(사진 가리기 실패로 판독하지 않음: {type(e).__name__})", None
+    mime = mimetypes.guess_type(masked)[0] or "image/jpeg"
+    data = base64.b64encode(Path(masked).read_bytes()).decode()
     try:
         r = llm.invoke([SystemMessage(VLM_PROMPT), HumanMessage(content=[
             {"type": "text", "text": "이 습득물 사진을 판독하세요."},
             {"type": "image_url", "image_url": {"url": f"data:{mime};base64,{data}"}},
         ])])
-        return r.text
+        return r.text, masked
     except Exception as e:                        # 판독 실패로 등록 전체가 실패하지 않게
-        return f"(사진 판독 실패: {type(e).__name__})"
+        return f"(사진 판독 실패: {type(e).__name__})", masked
 
 
 def source_text(state) -> str:
@@ -86,8 +92,9 @@ reg_llm = llm.with_structured_output(Extract, method="function_calling")
 
 
 def registration(state):
-    if "photo_desc" not in state:                 # 사진은 처음 한 번만 판독 (재추출·수정 요청 때 다시 부르지 않음)
-        state = {**state, "photo_desc": describe_photo(state.get("photo_path"))}
+    if "photo_desc" not in state:                 # 사진은 처음 한 번만 가리고 판독 (재추출·수정 요청 때 다시 부르지 않음)
+        desc, masked = describe_photo(state.get("photo_path"))
+        state = {**state, "photo_desc": desc, "photo_path": masked}   # 이후로는 가린 사진만 씀
     prompt = REG_PROMPT
     if state.get("problems"):                     # 검증에서 돌아온 경우
         prompt += "\n이전 추출의 문제: " + "; ".join(state["problems"])
@@ -101,7 +108,7 @@ def registration(state):
     got = {f.name: f.value for f in r.features}
     features = {k: got.get(k) or UNKNOWN for k in template_for(category)}   # 템플릿 항목은 코드로 보장
     item = {"category": category, "sub_category": sub, "item_name": r.item_name, "color": r.color, "features": features}
-    return {"item": item, "photo_desc": state["photo_desc"],
+    return {"item": item, "photo_desc": state["photo_desc"], "photo_path": state.get("photo_path"),
             "handoffs": [handoff("registration_agent", "verification_agent", "추출 결과 검증")]}
 
 
@@ -194,6 +201,7 @@ def build_draft(report, item, features, level):
     draft["notice"] = {"category": item["category"], "sub_category": item.get("sub_category", ""),
                        "item_name": name, "color": color, "date": report["date"], "place": report["place"],
                        "org": org, "tel": report.get("tel", ""), "features": draft["public"],
+                       "photo": report.get("photo_url", ""),
                        "content": notice_text(org, report["date"], name, color, draft["public"])}   # 문장은 코드가 틀에 끼워 만듦
     draft["handover"] = {"methods": handover_for(item["category"]), "questions": []}   # 수령 시 본인 확인 (질문은 privacy가 채움)
     draft["notice"]["prepare"] = draft["handover"]["methods"]   # 공고에는 확인 방법만 (질문·답은 공개하지 않음)

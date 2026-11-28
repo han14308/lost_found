@@ -48,3 +48,24 @@ assert d["public"] == {"모델명": "Apple AirPods Max"} and d["verify"] == {"�
 assert "메시형" not in d["notice"]["content"]
 assert any("블루투스" in m for m in d["handover"]["methods"])
 print("규칙 테스트 통과")
+
+# 사진: VLM에는 가린 사진만 보내고, 가린 경로를 돌려줌 (OCR·모델은 가짜로 바꿔서 확인)
+import tempfile
+from types import SimpleNamespace
+import agents.nodes as nodes
+tmp = tempfile.mkdtemp()
+orig, masked = f"{tmp}/a.jpg", f"{tmp}/a_masked.jpg"
+open(orig, "wb").write(b"ORIGINAL"); open(masked, "wb").write(b"MASKED")
+sent = []
+real_mask, real_llm = nodes.mask_photo, nodes.llm
+nodes.mask_photo = lambda p: (masked, [{"kind": "번호"}])
+nodes.llm = SimpleNamespace(invoke=lambda msgs: sent.append(msgs[1].content[1]["image_url"]["url"]) or SimpleNamespace(text="지갑"))
+assert nodes.describe_photo(orig) == ("지갑", masked)
+assert "TUFTS0VE" in sent[0] and "T1JJR0lOQUw" not in sent[0]   # base64('MASKED')만 보냄, 원본('ORIGINAL')은 안 보냄
+
+def boom(p): raise RuntimeError("ocr down")
+nodes.mask_photo, sent[:] = boom, []
+desc, path = nodes.describe_photo(orig)
+assert path is None and not sent and "가리기 실패" in desc            # 가리기 실패 → 원본을 보내지도 돌려주지도 않음
+nodes.mask_photo, nodes.llm = real_mask, real_llm
+print("사진 가리기 순서 테스트 통과")

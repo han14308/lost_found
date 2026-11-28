@@ -66,6 +66,8 @@ def run(thread_id: str, graph_input):
         out = graph.invoke(graph_input, {"configurable": {"thread_id": thread_id}})
         hs = out.get("handoffs", [])                # 실제로 일을 넘긴 순서 (재추출은 registration_agent가 반복)
         path = [h["from_agent"] for h in hs] + [hs[-1]["to_agent"]] if hs else []
+        if out.get("photo_path"):                 # 가린 사진 경로 (registration이 State에 등록) → 사진 보기 주소가 씀
+            update(thread_id, photo_path=out["photo_path"])
         if "__interrupt__" in out:                # 담당자 결정을 기다리며 멈춤
             update(thread_id, **out["__interrupt__"][0].value, path=path, item=out.get("item"), status="waiting_approval")
         else:                                     # published / discarded
