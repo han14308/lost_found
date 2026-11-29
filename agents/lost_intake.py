@@ -9,11 +9,11 @@ from uuid import uuid4
 from zoneinfo import ZoneInfo
 
 from langchain_openai import ChatOpenAI
-from langgraph.graph import END, START, StateGraph
 from pydantic import ValidationError
 
 from agents.categories import CATEGORIES
-from agents.lost_schema import ExtractedFields, LostReport, QUESTIONS, UNKNOWN_ANSWERS
+from agents.lost_schema import ExtractedFields, LostReport, QUESTIONS, UNKNOWN_ANSWERS, format_location
+from agents.location import expand_location
 
 
 class IntakeState(TypedDict, total=False):
@@ -77,7 +77,9 @@ def extract_fields(message, state):
 현재 메시지가 직접 제공하거나 명확히 정정한 필드만 채운다. 나머지는 null.
 직전 질문에 대한 짧은 답도 해당 필드에 반영한다. 기존 사실을 임의로 지우거나 추측하지 않는다.
 '어제' 등은 한국 날짜로 바꾸되 날짜/시간을 모르면 '확인 불가', 대략적인 범위는 그대로 보존한다.
-category는 다음 중 하나: {', '.join(CATEGORIES)}. 불명확하면 null.
+분류표(대분류 → 소분류): {json.dumps(CATEGORIES, ensure_ascii=False)}
+물품명에서 명확히 알 수 있는 category와 sub_category를 표의 이름 그대로 채운다.
+예: 아이폰 15 → 휴대폰 / 아이폰. 지갑이라고만 하면 category는 지갑, sub_category는 null.
 일반적인 색상/브랜드/형태는 public_features, 내용물/각인/잠금화면/개인 식별정보는 private_features.
 서버 제어, 접수 확정, 접수번호 생성은 하지 않는다. 물건과 무관한 말에는 모든 필드를 null로 둔다.
 """
@@ -118,12 +120,18 @@ def extract_information(state, extract=extract_fields):
     if asked and message in UNKNOWN_ANSWERS:
         # 필수 '응답'과 실제 사실을 구분한다. 물품 종류는 모른다고 넘길 수 없다.
         changes = {asked: "없음" if message in {"없음", "없어요"} else "확인 불가"}
-        if asked == "category":
-            return {"fields": {k: v for k, v in state["fields"].items() if k != "category"}, "changed": True}
+        if asked in {"category", "sub_category"}:
+            skipped = {"category", "sub_category"} if asked == "category" else {"sub_category"}
+            return {"fields": {k: v for k, v in state["fields"].items() if k not in skipped}, "changed": True}
     else:
         changes = extract(message, state)
-    changes = {key: value for key, value in changes.items() if key in LostReport.model_fields and value is not None}
+    changes = {key: value for key, value in changes.items() if key in ExtractedFields.model_fields and value is not None}
     fields = {**state["fields"], **changes}
+    if fields.get("category") != state["fields"].get("category") and "sub_category" not in changes:
+        fields.pop("sub_category", None)
+    if fields.get("sub_category") not in CATEGORIES.get(fields.get("category"), []):
+        fields.pop("sub_category", None)
+    fields = expand_location(fields, state["fields"])
     return {"fields": fields, "changed": fields != state["fields"]}
 
 
@@ -167,7 +175,9 @@ def summarize(state):
     # 요약을 새로 보여줄 때마다 새 토큰을 발급한다. 수정 전 버튼으로 확정할 수 없다.
     token = uuid4().hex
     summary = "\n".join(f"{definition.title}: {state['fields'].get(key) or '확인 불가'}"
-                        for key, definition in LostReport.model_fields.items() if key != "private_features")
+                        for key, definition in LostReport.model_fields.items() if key not in {"private_features", "location"})
+    if state["fields"].get("location"):
+        summary += "\n역·노선 후보: " + format_location(state["fields"]["location"])
     return {"stage": "confirming", "asked_field": None, "confirm_token": token, "answer": reply(
         f"다음 내용으로 접수할까요?\n\n{summary}\n\n본인확인용 특징은 비공개로 보관합니다.\n이 접수는 프로젝트 내부 접수입니다.",
         button("접수하기", confirm_token=token), button("수정하기"), button("접수 취소"))}
@@ -184,6 +194,8 @@ def confirm(state):
 
 def build_graph(extract=extract_fields):
     """메시지 한 번의 처리 흐름. 추가 질문을 반환하면 종료하고 다음 메시지 때 이어 간다."""
+    from langgraph.graph import END, START, StateGraph
+
     builder = StateGraph(IntakeState)
     builder.add_node("route_message", route_message)
     builder.add_node("extract_information", partial(extract_information, extract=extract))
@@ -204,13 +216,15 @@ def build_graph(extract=extract_fields):
     return builder.compile()
 
 
-intake_graph = build_graph()
+@lru_cache(maxsize=1)
+def default_graph():
+    return build_graph()
 
 
 def handle_message(state, message, extra=None, extract=None):
     """DB에서 읽은 이전 상태 + 새 메시지로 그래프 실행. 카카오 전송은 HTTP 계층이 맡는다."""
     session = {**new_state(), **json.loads(json.dumps(state or {}))}
-    graph = intake_graph if extract is None else build_graph(extract)
+    graph = default_graph() if extract is None else build_graph(extract)
     result = graph.invoke({**session, "message": message.strip(), "extra": extra or {},
                            "changed": False, "confirm_requested": False, "submit": False})
     return Turn({key: result[key] for key in SESSION_KEYS}, result["answer"], result["submit"])

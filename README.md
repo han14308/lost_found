@@ -8,6 +8,8 @@
 
 ## 실행
 
+전체 의존성 설치에는 Python 3.11 이상이 필요합니다.
+
 ```bash
 uv venv --prompt mcp_1 .venv            # 처음 한 번
 uv pip install -r requirements.txt       # 처음 한 번
@@ -17,6 +19,57 @@ uv pip install -r requirements.txt       # 처음 한 번
 - 브라우저에서 http://127.0.0.1:8000 (MCP 서버 8801은 웹 서버가 같이 켜고 끕니다)
 - 프로젝트 루트의 `.env` 또는 상위 폴더 `.env`에 `OPENAI_API_KEY` 필요. 모델은 `MCP_LAB_MODEL` (기본 `gpt-6-luna`)
 - 규칙 테스트(모델 없이): `.venv/bin/python -m tests.test_rules`
+
+## 터미널 접수와 MCP 역·노선 조회
+
+프로젝트 루트에서 터미널 두 개를 열어 순서대로 실행합니다.
+
+```powershell
+# 터미널 1: 역 조회 도구를 제공하는 MCP 서버
+.venv\Scripts\python.exe -X utf8 -m mcp_server.lost_mcp
+# 터미널 2: 자연어 분실물 접수 (.env의 OPENAI_API_KEY 사용)
+.venv\Scripts\python.exe -X utf8 -m app.intake_cli
+```
+
+`app.main` 웹 서버가 실행 중이면 MCP 서버도 함께 실행되므로 터미널 1은 생략합니다.
+카카오 접수 서버만 실행하는 경우에도 MCP 서버는 별도로 켜야 합니다.
+
+- `app/intake_cli.py`: 터미널 입력, 추가 질문, 완료 출력. CLI는 DB에 저장하지 않습니다.
+- `agents/lost_intake.py`: 자연어 추출 후 장소가 변경되면 `agents/location.py`를 통해 MCP를 호출합니다.
+- `mcp_server/lost_mcp.py`: 읽기 전용 `lookup_station(place)` 도구를 제공합니다.
+- `mcp_server/subway.py`: [서울교통공사 사이버스테이션](https://www.seoulmetro.co.kr/kr/cyberStation.do)의
+  [공개 노선도 데이터](https://www.seoulmetro.co.kr/kr/getLineData.do)를 읽고 1시간 동안 메모리에 캐시합니다.
+  API 키는 필요하지 않으며, 해당 노선도에 수록된 수도권 역만 조회합니다. 전국 역 전체나 실시간 운행 정보는 아닙니다.
+
+예: `강남역 2번 출구`를 입력하면 원문 `lost_place`는 그대로 유지하고 다음 정보를 추가합니다.
+
+```json
+{
+  "location": {
+    "query": "강남역 2번 출구",
+    "status": "matched",
+    "stations": [{
+      "station_id": "0222",
+      "station_name": "강남",
+      "lines": ["2호선", "신분당선"],
+      "station_codes": {"2호선": "0222", "신분당선": "4307"}
+    }],
+    "source": "https://www.seoulmetro.co.kr/kr/getLineData.do"
+  }
+}
+```
+
+터미널과 카카오 요약에는 `역·노선 후보: 강남 (2호선, 신분당선)`으로 표시합니다.
+`location`은 AI 추출 스키마에서 제외하고 MCP 결과로만 채웁니다. 같은 장소는 대화 턴마다 다시 조회하지 않습니다.
+장소를 변경하면 이전 조회 결과를 교체하며, `모름`으로 정정하면 제거합니다.
+환승 노선과 동명역은 후보이며 실제 분실 노선을 확정하지 않습니다. 노선도 좌표는 지리 좌표가 아니므로 저장하지 않습니다.
+조회 결과가 없으면 `not_found`, MCP/원본 사이트 장애 시에는 `unavailable`을 기록하고 접수를 계속합니다.
+조회 장애 후에는 장소를 다른 값으로 바꿨다가 다시 입력하거나 새 접수를 시작하면 재조회합니다.
+
+```powershell
+# 외부 API 없이 역 매칭·MCP·위치 변경/장애 처리 검증
+.venv\Scripts\python.exe -X utf8 -m unittest discover -s tests -p test_subway.py -v
+```
 
 ## 카카오톡 분실물 접수 서버
 

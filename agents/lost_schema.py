@@ -2,12 +2,26 @@
 from copy import deepcopy
 from typing import Literal
 
-from pydantic import BaseModel, ConfigDict, Field, create_model, field_validator
+from pydantic import BaseModel, ConfigDict, Field, ValidationInfo, create_model, field_validator
 
 from agents.categories import CATEGORIES
 
 UNKNOWN_ANSWERS = {"모름", "몰라요", "기억 안 나요", "없음", "없어요", "건너뛰기", "확인 불가"}
 Category = Literal[tuple(CATEGORIES)]
+
+
+class SubwayStation(BaseModel):
+    station_id: str
+    station_name: str
+    lines: list[str]
+    station_codes: dict[str, str]
+
+
+class Location(BaseModel):
+    query: str
+    status: Literal["matched", "not_found", "unavailable"]
+    stations: list[SubwayStation] = Field(default_factory=list)
+    source: str
 
 
 class LostReport(BaseModel):
@@ -34,9 +48,14 @@ class LostReport(BaseModel):
         json_schema_extra={"question": "내용물·각인처럼 본인만 아는 특징이 있나요? 비공개로 저장합니다. 전체 카드번호·비밀번호는 쓰지 마세요. 없으면 '없음'이라고 해주세요."})
     category: Category | None = Field(default=None, title="분류", description="물품 대분류",
         json_schema_extra={"question": "물품 분류를 확인할 수 있도록 어떤 종류의 물건인지 다시 알려주세요."})
+    sub_category: str | None = Field(default=None, title="소분류", description="대분류에 속하는 공식 소분류명. 불명확하면 null",
+        json_schema_extra={"question": "물품의 세부 종류를 알려주세요. 모르면 '모름'이라고 해주세요."})
     brand: str | None = Field(default=None, min_length=1, max_length=100, title="브랜드",
         description="언급한 경우에만 브랜드 입력",
         json_schema_extra={"question": "브랜드를 다시 알려주세요. 모르면 '모름'이라고 해주세요."})
+    location: Location | None = Field(default=None, title="역·노선 후보",
+        description="MCP 조회로만 확장한 위치 정보. 실제 분실 노선 확정값이 아님",
+        json_schema_extra={"derived": True})
 
     @field_validator("item_name")
     @classmethod
@@ -45,11 +64,20 @@ class LostReport(BaseModel):
             raise ValueError("물건의 종류는 필요합니다.")
         return value
 
+    @field_validator("sub_category")
+    @classmethod
+    def check_sub_category(cls, value, info: ValidationInfo):
+        if value is not None and value not in CATEGORIES.get(info.data.get("category"), []):
+            raise ValueError("대분류에 속하는 소분류를 입력하세요.")
+        return value
+
 
 def make_extraction_schema():
     """한 메시지에 모든 값이 없을 수 있으므로 추출용 모델은 전부 nullable로 만든다."""
     fields = {}
     for name, definition in LostReport.model_fields.items():
+        if definition.json_schema_extra.get("derived"):
+            continue
         field = deepcopy(definition)
         field.default = None
         field.json_schema_extra = None
@@ -58,4 +86,14 @@ def make_extraction_schema():
 
 
 ExtractedFields = make_extraction_schema()
-QUESTIONS = {name: field.json_schema_extra["question"] for name, field in LostReport.model_fields.items()}
+QUESTIONS = {name: field.json_schema_extra["question"] for name, field in LostReport.model_fields.items()
+             if "question" in field.json_schema_extra}
+
+
+def format_location(location):
+    if location["status"] == "unavailable":
+        return "역 정보 조회 불가 (입력한 장소는 유지됩니다)"
+    if location["status"] == "not_found":
+        return "공식 노선도에서 일치하는 역을 찾지 못했습니다"
+    return "; ".join(f"{station['station_name']} ({', '.join(station['lines'])})"
+                     for station in location["stations"])

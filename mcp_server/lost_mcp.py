@@ -2,10 +2,18 @@
 from mcp.server import MCPServer
 from mcp.server.mcpserver.exceptions import ResourceError
 
+from mcp_server.subway import lookup_station as find_station
+
 mcp = MCPServer("lost_found")
 
 NOTICES = {}                                      # 게시된 공고. 서버 메모리에 있어서 다시 켜면 비워짐
 VERIFY = {}                                       # 본인확인용 특징. 공고(Resource)로는 공개하지 않음
+
+
+@mcp.tool()
+def lookup_station(place: str) -> dict:
+    """장소의 수도권 지하철 역명·역 코드·노선 후보를 공식 노선도에서 조회한다. 읽기 전용."""
+    return find_station(place)
 
 
 @mcp.resource("lost://notices/{notice_id}", mime_type="application/json")

@@ -36,6 +36,12 @@ def fake_handle(state, message, extra=None):
 
 
 class ConversationTests(unittest.TestCase):
+    def setUp(self):
+        lookup = patch("agents.location.call_tool", side_effect=lambda caller, tool, args, **kwargs: {
+            "ok": True, "data": {"query": args["place"], "status": "not_found", "stations": [], "source": "test"}})
+        lookup.start()
+        self.addCleanup(lookup.stop)
+
     def test_missing_information_and_unknown(self):
         turn = fake_handle({}, "지갑 잃어버렸어요")
         self.assertEqual(turn.state["asked_field"], "lost_at")
@@ -90,7 +96,7 @@ class ConversationTests(unittest.TestCase):
         self.assertEqual(turn.state["stage"], "confirming")
         # 선택 항목은 생략해도 확정 가능하다. 추출 모델도 같은 필드 정의를 사용한다.
         self.assertNotIn("brand", turn.state["fields"])
-        self.assertEqual(set(ExtractedFields.model_fields), set(LostReport.model_fields))
+        self.assertEqual(set(ExtractedFields.model_fields), set(LostReport.model_fields) - {"location"})
         self.assertEqual(turn.state["missing_fields"], [])
 
     def test_invalid_values_are_reasked_and_cannot_be_confirmed(self):
@@ -129,6 +135,10 @@ TEST_URL = os.getenv("TEST_DATABASE_URL")
 @unittest.skipUnless(TEST_URL, "TEST_DATABASE_URL 설정 시 PostgreSQL 통합 테스트 실행")
 class PostgresKakaoTests(unittest.TestCase):
     def setUp(self):
+        lookup = patch("agents.location.call_tool", side_effect=lambda caller, tool, args, **kwargs: {
+            "ok": True, "data": {"query": args["place"], "status": "not_found", "stations": [], "source": "test"}})
+        lookup.start()
+        self.addCleanup(lookup.stop)
         self.schema = "test_kakao_" + uuid4().hex
         with psycopg.connect(TEST_URL, autocommit=True) as conn:
             conn.execute(sql.SQL("CREATE SCHEMA {}").format(sql.Identifier(self.schema)))

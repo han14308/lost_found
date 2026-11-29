@@ -24,7 +24,7 @@ def wait_ready(url, seconds=15):
 
 @asynccontextmanager
 async def lifespan(app):
-    proc = subprocess.Popen([sys.executable, "mcp_server/lost_mcp.py"])   # MCP 서버를 같이 켜고 끈다
+    proc = subprocess.Popen([sys.executable, "-m", "mcp_server.lost_mcp"])   # MCP 서버를 같이 켜고 끈다
     wait_ready(MCP_URL)
     yield
     proc.terminate()
