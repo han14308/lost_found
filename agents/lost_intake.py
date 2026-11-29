@@ -1,5 +1,6 @@
 """LangChain으로 정보를 추출하고 LangGraph로 검사·재질문·확정을 연결한다."""
 import json
+import logging
 import os
 from dataclasses import dataclass
 from datetime import datetime
@@ -12,8 +13,11 @@ from langchain_openai import ChatOpenAI
 from pydantic import ValidationError
 
 from agents.categories import CATEGORIES
-from agents.lost_schema import ExtractedFields, LostReport, QUESTIONS, UNKNOWN_ANSWERS, format_location
-from agents.location import expand_location
+from agents.lost_schema import ExtractedFields, Location, LostReport, QUESTIONS, UNKNOWN_ANSWERS, format_location
+from mcp_server.client import call_tool
+from mcp_server.subway import SOURCE_URL
+
+logger = logging.getLogger(__name__)
 
 
 class IntakeState(TypedDict, total=False):
@@ -112,6 +116,27 @@ def route_message(state):
         return {**reset, "stage": "editing", "asked_field": None, "confirm_token": None, "route": "finish",
                 "answer": reply("바꿀 내용을 말씀해주세요. 예: 검은색이 아니라 남색이에요.", button("접수 취소"))}
     return {**reset, "route": "extract"}
+
+
+def expand_location(fields, previous):
+    place = fields.get("lost_place")
+    if place == previous.get("lost_place"):
+        return fields
+    fields = {key: value for key, value in fields.items() if key != "location"}
+    if not isinstance(place, str) or not place.strip() or len(place) > 200 or place in UNKNOWN_ANSWERS:
+        return fields
+    try:
+        result = call_tool("intake_agent", "lookup_station", {"place": place}, timeout=10)
+        if not result["ok"]:
+            raise ValueError("MCP 역 조회 실패")
+        location = Location.model_validate(result["data"])
+        if location.query != place:
+            raise ValueError("MCP 장소 불일치")
+    except Exception as exc:
+        # 부가 조회 실패로 접수 입력을 버리거나 대화를 중단하지 않는다.
+        logger.warning("역 정보 조회 실패: %s", type(exc).__name__)
+        location = Location(query=place, status="unavailable", source=SOURCE_URL)
+    return {**fields, "location": location.model_dump()}
 
 
 def extract_information(state, extract=extract_fields):

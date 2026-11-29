@@ -37,7 +37,7 @@ def fake_handle(state, message, extra=None):
 
 class ConversationTests(unittest.TestCase):
     def setUp(self):
-        lookup = patch("agents.location.call_tool", side_effect=lambda caller, tool, args, **kwargs: {
+        lookup = patch("agents.lost_intake.call_tool", side_effect=lambda caller, tool, args, **kwargs: {
             "ok": True, "data": {"query": args["place"], "status": "not_found", "stations": [], "source": "test"}})
         lookup.start()
         self.addCleanup(lookup.stop)
@@ -135,7 +135,7 @@ TEST_URL = os.getenv("TEST_DATABASE_URL")
 @unittest.skipUnless(TEST_URL, "TEST_DATABASE_URL 설정 시 PostgreSQL 통합 테스트 실행")
 class PostgresKakaoTests(unittest.TestCase):
     def setUp(self):
-        lookup = patch("agents.location.call_tool", side_effect=lambda caller, tool, args, **kwargs: {
+        lookup = patch("agents.lost_intake.call_tool", side_effect=lambda caller, tool, args, **kwargs: {
             "ok": True, "data": {"query": args["place"], "status": "not_found", "stations": [], "source": "test"}})
         lookup.start()
         self.addCleanup(lookup.stop)

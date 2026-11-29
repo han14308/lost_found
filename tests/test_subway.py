@@ -61,7 +61,7 @@ class SubwayTests(unittest.TestCase):
     def test_enrichment_refresh_and_no_duplicate_lookup(self):
         def call(caller, tool, args, **kwargs):
             return {"ok": True, "data": lookup_station(args["place"])}
-        with patch("agents.location.call_tool", side_effect=call) as tool:
+        with patch("agents.lost_intake.call_tool", side_effect=call) as tool:
             state = {**new_state(), "message": "강남역에서 지갑 분실"}
             state.update(extract_information(state, lambda *_: {"lost_place": "강남역 2번 출구"}))
             self.assertEqual(state["fields"]["lost_place"], "강남역 2번 출구")
@@ -79,7 +79,7 @@ class SubwayTests(unittest.TestCase):
     def test_failure_keeps_report_and_location_is_not_llm_generated(self):
         fields = {"item_name": "지갑", "lost_at": "어제", "lost_place": "강남역",
                   "color": "검정", "public_features": "가죽", "private_features": "별 각인"}
-        with patch("agents.location.call_tool", side_effect=TimeoutError):
+        with patch("agents.lost_intake.call_tool", side_effect=TimeoutError):
             turn = handle_message({}, "전체 정보", extract=lambda *_: fields)
         self.assertEqual(turn.state["stage"], "confirming")
         report = LostReport.model_validate(turn.state["fields"])

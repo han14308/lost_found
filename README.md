@@ -35,7 +35,7 @@ uv pip install -r requirements.txt       # 처음 한 번
 카카오 접수 서버만 실행하는 경우에도 MCP 서버는 별도로 켜야 합니다.
 
 - `app/intake_cli.py`: 터미널 입력, 추가 질문, 완료 출력. CLI는 DB에 저장하지 않습니다.
-- `agents/lost_intake.py`: 자연어 추출 후 장소가 변경되면 `agents/location.py`를 통해 MCP를 호출합니다.
+- `agents/lost_intake.py`: 자연어 추출 후 장소가 변경되면 같은 파일의 `expand_location()`에서 MCP를 호출합니다.
 - `mcp_server/lost_mcp.py`: 읽기 전용 `lookup_station(place)` 도구를 제공합니다.
 - `mcp_server/subway.py`: [서울교통공사 사이버스테이션](https://www.seoulmetro.co.kr/kr/cyberStation.do)의
   [공개 노선도 데이터](https://www.seoulmetro.co.kr/kr/getLineData.do)를 읽고 1시간 동안 메모리에 캐시합니다.
