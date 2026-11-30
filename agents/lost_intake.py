@@ -26,6 +26,7 @@ class IntakeState(TypedDict, total=False):
     draft_id: str
     stage: str
     fields: dict
+    photo_fields: dict
     asked_field: str | None
     confirm_token: str | None
     report_id: str | None
@@ -42,7 +43,7 @@ class IntakeState(TypedDict, total=False):
 
 
 SESSION_KEYS = ("draft_id", "stage", "fields", "asked_field", "confirm_token",
-                "report_id", "missing_fields", "invalid_fields")
+                "report_id", "missing_fields", "invalid_fields", "photo_fields")
 
 
 def reply(text, *buttons):
@@ -56,7 +57,7 @@ def button(label, **extra):
 
 def new_state():
     return {"draft_id": uuid4().hex, "stage": "collecting", "fields": {}, "asked_field": None,
-            "confirm_token": None, "report_id": None, "missing_fields": [], "invalid_fields": []}
+            "confirm_token": None, "report_id": None, "missing_fields": [], "invalid_fields": [], "photo_fields": {}}
 
 
 @dataclass
@@ -152,7 +153,9 @@ def extract_information(state, extract=extract_fields):
         changes = {asked: "없음" if message in {"없음", "없어요"} else "확인 불가"}
         if asked in {"category", "sub_category"}:
             skipped = {"category", "sub_category"} if asked == "category" else {"sub_category"}
-            return {"fields": {k: v for k, v in state["fields"].items() if k not in skipped}, "changed": True}
+            return {"fields": {k: v for k, v in state["fields"].items() if k not in skipped},
+                    "photo_fields": {k: v for k, v in state.get("photo_fields", {}).items() if k not in skipped},
+                    "changed": True}
     else:
         changes = extract(message, state)
     changes = {key: value for key, value in changes.items() if key in ExtractedFields.model_fields and value is not None}
@@ -162,7 +165,9 @@ def extract_information(state, extract=extract_fields):
     if fields.get("sub_category") not in CATEGORIES.get(fields.get("category"), []):
         fields.pop("sub_category", None)
     fields = expand_location(fields, state["fields"])
-    return {"fields": fields, "changed": fields != state["fields"]}
+    return {"fields": fields, "changed": fields != state["fields"],
+            "photo_fields": {k: v for k, v in state.get("photo_fields", {}).items()
+                             if k not in changes and fields.get(k) == v}}
 
 
 def validate_schema(state):
