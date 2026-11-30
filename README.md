@@ -19,6 +19,13 @@ uv pip install -r requirements.txt       # 처음 한 번
 - 브라우저에서 http://127.0.0.1:8000 (MCP 서버 8801은 웹 서버가 같이 켜고 끕니다)
 - 프로젝트 루트의 `.env` 또는 상위 폴더 `.env`에 `OPENAI_API_KEY` 필요. 모델은 `MCP_LAB_MODEL` (기본 `gpt-6-luna`)
 - 규칙 테스트(모델 없이): `.venv/bin/python -m tests.test_rules`
+- `.env`에 `DATABASE_URL` 필요: Supabase 대시보드 Connect → Direct → Method **Session pooler** 주소 (Direct connection 주소는 IPv6 전용이라 안 됨)
+- 등록한 데이터는 계속 쌓입니다 (서버를 다시 켜도 유지)
+  - Supabase `jobs` 테이블: 등록 입력·사진 판독·초안·담당자 결정 이력 (개선용 데이터셋). 같은 `DATABASE_URL`을 쓰는 팀원과 공유
+  - Supabase `notices` 테이블: 게시된 공고(항목별 칸)와 본인확인용 특징. `notices_json`은 칸으로 나누기 전 기록
+  - Supabase `checkpoints` 등 4개 테이블: 그래프 중간 상태(PostgresSaver). 팀원이 등록한 승인 대기 건도 이어서 승인 가능
+  - 내 컴퓨터에만: `uploads/` 사진 (git에는 안 올림)
+  - `data/jobs.json`, `data/notices.json`, `data/checkpoints.sqlite`는 Postgres로 옮기기 전 기록 (지금은 안 씀)
 
 ## 터미널 접수와 MCP 역·노선 조회
 
@@ -162,13 +169,13 @@ AI 호출은 가짜 추출기로 대체합니다. PostgreSQL 테스트는 임시
 | `/` | 습득물 등록 · 작업 목록 · 초안 검토 · 최근 등록된 습득물 | 동작 |
 | `/lost_new.html` | 분실물 신고 | UI만 |
 | `/lost.html` | 분실물 확인 (내 신고, 매칭 후보) | UI만 (예시 데이터) |
-| `/notice.html?id=F-0001` | 상세 보기 (경찰민원24 "분실물 상세 보기" 모양). id 없으면 예시 | 공고 읽기는 동작, 상세내용 문구는 UI 시안 |
+| `/notice.html?id=F-0001` | 상세 보기 (경찰민원24 "분실물 상세 보기" 모양). id 없으면 예시 | 동작 (상세내용은 등록 때 표준 문구로 만든 것) |
 
 ## 폴더
 
 ```
 agents/        LangGraph 에이전트
-  categories.py  대분류·소분류(경찰민원24 기준), 유형별 템플릿, 체크 사항
+  categories.py  경찰민원24에서 수집한 정해진 값: 분류, 색상 코드, 상세내용 문구 틀, 물품명 예시, 유형별 템플릿
   state.py       NoticeState, handoff
   nodes.py       registration · verification · privacy · approval 노드
   graph.py       엣지 연결, graph 객체
@@ -187,6 +194,5 @@ tests/         모델 없이 도는 규칙 테스트
 
 ## 아직 안 된 것
 
-- 상세내용 문구를 에이전트가 쓰는 기능 (지금은 화면에서 표준 문구에 공개 특징을 끼워 넣어 보여 줌), 접수기관·보관장소·연락처·습득 시각 입력
+- 습득 시각, 유실물 상태(보관중·종결) 관리
 - 분실물 신고 저장, 분실물–습득물 매칭(노션 4-3), 본인 확인
-- 저장소: 작업·공고·체크포인트가 모두 메모리에 있어 서버를 다시 켜면 사라짐

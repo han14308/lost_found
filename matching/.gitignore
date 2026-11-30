@@ -1,0 +1,51 @@
+# Credentials and workspace settings
+.env
+.env.*
+!.env.example
+*.pem
+*.key
+.vscode/
+.idea/
+
+# Environments, caches and build output
+.venv/
+venv/
+env/
+__pycache__/
+*.py[cod]
+.pytest_cache/
+.mypy_cache/
+.ruff_cache/
+.ipynb_checkpoints/
+.coverage*
+build/
+dist/
+node_modules/
+
+# Live uploads, private data, database files and temporary output
+/data/
+/uploads/
+/static/human-evaluation/
+*.db
+*.db-*
+*.sqlite
+*.sqlite-*
+*.sqlite3
+*.sqlite3-*
+*.log
+*.tmp
+*.bak
+*.zip
+logs/
+outputs/
+
+# Model weights
+models/
+*.onnx
+*.pt
+*.pth
+*.safetensors
+*.gguf
+
+.DS_Store
+Thumbs.db

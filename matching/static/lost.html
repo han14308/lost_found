@@ -1,0 +1,54 @@
+<!doctype html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>분실물 찾기 | 습득물 공고</title>
+<link rel="stylesheet" href="/style.css">
+</head>
+<body>
+<main class="inner">
+  <div id="crumb"></div>
+  <div class="page-title-wrap"><h1 class="h-tit">분실물 찾기</h1></div>
+  <div id="tabs"></div>
+
+  <form id="search-form" class="form-area">
+    <h2 class="form-head">분실물 매칭 검색</h2>
+    <div class="form-body">
+      <div class="form-grid">
+        <label for="item-name">물품명<span class="req">*</span></label>
+        <input id="item-name" name="item_name" placeholder="예) 에어팟" required>
+        <label for="lost-date">분실 날짜<span class="req">*</span></label>
+        <input id="lost-date" type="date" name="lost_date" required>
+        <label for="place">분실 위치<span class="req">*</span></label>
+        <input id="place" class="full" name="place" placeholder="예) 강남역" required>
+        <label for="color">색상<span class="req">*</span></label>
+        <select id="color" name="color" class="full" required>
+          <option value="">색상 목록을 불러오는 중입니다.</option>
+        </select>
+        <label for="photo">물품 사진 (선택)</label>
+        <div class="full">
+          <input id="photo" type="file" name="photo" accept=".jpg,.jpeg,.png,.webp,.gif,.heic,.heif" aria-describedby="photo-hint">
+          <p id="photo-hint" class="hint">OpenAI에서 사진을 분석합니다. 개인정보가 보이는 부분은 가리고 첨부해 주세요. 최대 10MB</p>
+        </div>
+      </div>
+      <div class="btn-wrap"><button class="krds-btn primary" id="search-button">검색</button></div>
+    </div>
+  </form>
+
+  <section id="search-results" aria-labelledby="results-title" hidden>
+    <h2 class="sec-tit" id="results-title">매칭 결과</h2>
+    <p id="search-status" role="status"></p>
+    <div id="matches" class="cards"></div>
+  </section>
+
+  <section aria-labelledby="notices-title">
+    <h2 class="sec-tit" id="notices-title">전체 습득물 공고</h2>
+    <p id="notices-status" role="status">공고를 불러오는 중입니다.</p>
+    <div id="notices" class="cards"></div>
+  </section>
+</main>
+<script src="/common.js"></script>
+<script src="/lost.js"></script>
+</body>
+</html>
