@@ -30,9 +30,9 @@ assert after_approval({"status": "published"}) == "end"
 assert after_approval({"status": "discarded"}) == "end"
 # 상세내용 문구: 경찰민원24 표준 문장 틀 그대로, 특이사항에는 공개 특징만
 from agents.categories import notice_text
-t = notice_text("강남역(2호선)", "2026-11-25", "컨버스 장우산", "블루(파랑)색", {"재질/형태": "나무 손잡이"})
+t = notice_text("강남역(2호선)", "2026-11-25", "컨버스 장우산", "블루(파랑)색", {"크기": "대형"})
 assert t.startswith("강남역(2호선)에서는 [2026.11.25] [컨버스 장우산(블루(파랑)색)]을 습득/보관 하였습니다.")
-assert t.endswith("특이사항 : 재질/형태 나무 손잡이")
+assert t.endswith("특이사항 : 크기 대형")
 assert notice_text("A", "2026-11-25", "지갑", "블랙(검정)색", {}).endswith("특이사항 : 없음")
 assert "김분실" not in d["notice"]["content"] and "5678" not in d["notice"]["content"]   # 비공개 항목은 문장에도 없음
 # 물품명에 이미 든 값·제조사·모델명은 특이사항에 되풀이하지 않음
@@ -69,3 +69,13 @@ desc, path = nodes.describe_photo(orig)
 assert path is None and not sent and "가리기 실패" in desc            # 가리기 실패 → 원본을 보내지도 돌려주지도 않음
 nodes.mask_photo, nodes.llm = real_mask, real_llm
 print("사진 가리기 순서 테스트 통과")
+
+# 화면에 보이는 이름: 처음·끝 글자만, 가운데 * (습득자명·분실자명)
+from mcp_server.client import mask_name
+assert mask_name("김분윤") == "김*윤" and mask_name("남궁민수") == "남**수" and mask_name("김윤") == "김*"
+assert mask_name("") == "" and mask_name(" 홍길동 ") == "홍*동"
+d = build_draft(report, {"category": "카드", "item_name": "신한 체크카드", "features": {}},
+                {"카드사": "신한", "명의자": "김분실"}, {})
+assert d["notice"]["owner"] == "김*실" and "명의자" in d["private"]          # 원문은 비공개, 공고엔 가린 이름만
+assert build_draft(report, item, {}, {})["notice"]["owner"] == "-"
+print("이름 가리기 테스트 통과")

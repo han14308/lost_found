@@ -14,7 +14,7 @@ from pydantic import BaseModel, Field
 from agents.categories import (ALWAYS_PRIVATE, ALWAYS_VERIFY, CATEGORIES, COLORS, MODEL_CATEGORIES, NAME_EXAMPLES,
                                handover_for, notice_text, template_for)
 from agents.state import handoff
-from mcp_server.client import call_tool, mask
+from mcp_server.client import call_tool, mask, mask_name
 from ocr.mask import mask_photo
 
 load_dotenv(find_dotenv())
@@ -202,6 +202,7 @@ def build_draft(report, item, features, level):
                        "item_name": name, "color": color, "date": report["date"], "place": report["place"],
                        "org": org, "tel": report.get("tel", ""), "features": draft["public"],
                        "photo": report.get("photo_url", ""),
+                       "owner": mask_name(features.get("명의자", "")) or "-",   # 분실자명: 처음·끝 글자만 (명의자 원문은 비공개)
                        "content": notice_text(org, report["date"], name, color, draft["public"])}   # 문장은 코드가 틀에 끼워 만듦
     draft["handover"] = {"methods": handover_for(item["category"]), "questions": []}   # 수령 시 본인 확인 (질문은 privacy가 채움)
     draft["notice"]["prepare"] = draft["handover"]["methods"]   # 공고에는 확인 방법만 (질문·답은 공개하지 않음)
@@ -229,6 +230,7 @@ def approval(state):
                 "color": d.get("color") if d.get("color") in COLORS else state["item"].get("color")}
         draft = build_draft(state["report"], item, features, level)
         draft["handover"]["questions"] = state["draft"].get("handover", {}).get("questions", [])   # 모델 없이 → 앞서 만든 질문 유지
+        draft["notice"]["owner"] = state["draft"]["notice"].get("owner", "-")   # 명의자는 담당자 입력에 없으니 앞서 가린 값 유지
         return publish(draft)
 
     if act == "수정요청":                          # 담당자 코멘트를 들고 처음(추출)부터 다시

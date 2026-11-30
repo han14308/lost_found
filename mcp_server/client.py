@@ -33,6 +33,16 @@ def mask(text: str) -> str:
     return text
 
 
+def mask_name(name: str) -> str:
+    """화면에 보이는 사람 이름: 처음과 끝 글자만 남기고 가운데는 * (경찰민원24 '김*윤' 방식). 두 글자면 끝을 가림."""
+    name = (name or "").strip()
+    if len(name) <= 1:
+        return name
+    if len(name) == 2:
+        return name[0] + "*"
+    return name[0] + "*" * (len(name) - 2) + name[-1]
+
+
 # ---- 호출 허용 목록: 공고 게시는 승인 노드만 ----
 ALLOWED = {
     "registration_agent": set(),

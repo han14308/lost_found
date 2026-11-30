@@ -20,7 +20,7 @@
           <tr><th>습득일</th><td id="date"></td></tr>
           <tr><th>습득 장소</th><td id="place"></td></tr>
           <tr><th>물품 분류</th><td id="cat"></td></tr>
-          <tr><th>분실자명</th><td>-</td></tr>
+          <tr><th>분실자명</th><td id="owner">-</td></tr>
           <tr><th>유실물 상태</th><td>보관중</td></tr>
         </tbody></table>
       </div>
@@ -70,6 +70,7 @@ function render(n, isSample) {
   $("mng").textContent = n.notice_id;
   $("keep").textContent = n.org;
   $("tel").textContent = n.tel || "-";
+  $("owner").textContent = n.owner || "-";
   if (n.photo) $("photo").innerHTML = `<img src="${esc(n.photo)}" alt="${esc(n.item_name)}">`;
   $("prepare").textContent = n.prepare?.length ? "※ 방문 전 준비: " + n.prepare.join(" / ") : "";
 }

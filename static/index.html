@@ -49,8 +49,8 @@
 
   <div class="list-top"><span>총 <em id="count">0</em>건의 등록 작업</span><span>여러 건을 동시에 처리하고 나머지는 순서대로 대기합니다</span></div>
   <table class="tbl">
-    <thead><tr><th style="width:90px">등록</th><th>물품</th><th>습득장소</th><th style="width:120px">상태</th><th style="width:110px"></th></tr></thead>
-    <tbody id="jobs"><tr><td colspan="5" class="empty">아직 등록한 건이 없습니다.</td></tr></tbody>
+    <thead><tr><th style="width:90px">등록</th><th>물품</th><th>습득장소</th><th style="width:90px">습득자</th><th style="width:120px">상태</th><th style="width:110px"></th></tr></thead>
+    <tbody id="jobs"><tr><td colspan="6" class="empty">아직 등록한 건이 없습니다.</td></tr></tbody>
   </table>
 
   <section id="review" class="review" hidden>
@@ -128,7 +128,7 @@ async function refresh() {
     const name = j.draft?.notice?.item_name || j.item?.item_name || j.title;
     const act = j.status === "waiting_approval" ? `<button class="krds-btn primary" onclick="openReview('${j.thread_id}')">검토</button>`
       : j.status === "failed" ? `<span class="hint" title="${esc(j.error)}">오류 보기</span>` : "";
-    return `<tr><td>${time}</td><td>${esc(name)}</td><td>${esc(j.place)}</td>
+    return `<tr><td>${time}</td><td>${esc(name)}</td><td>${esc(j.place)}</td><td>${esc(j.finder || "-")}</td>
       <td><span class="badge b-${j.status}">${STATUS[j.status] || j.status}</span></td><td>${act}</td></tr>`;
   }).join("");
   if (reviewing && jobsById[reviewing]?.status !== "waiting_approval") closeReview();
