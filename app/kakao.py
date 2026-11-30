@@ -96,7 +96,7 @@ def process_event(event_id):
         event, state = store.begin(event_id)
         photo_url = event["extra"].get("_photo_url")
         if event["message"] == "습득물 검색":
-            turn = search_turn(state)
+            turn = search_turn(state, bot_id=event["bot_id"], user_id=event["user_id"])
         elif photo_url and state.get("stage") != "submitted":
             with httpx.Client(timeout=15) as client:
                 photo = download_photo(client, photo_url)

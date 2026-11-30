@@ -15,7 +15,7 @@ from PIL import Image
 from agents.lost_intake import handle_message
 from agents.lost_schema import LostReport
 from app import intake_store as store, telegram, telegram_store
-from app.intake_photos import PhotoError, analyze_photo, attach_photo, decode_photo, download_photo, kakao_photo_url
+from app.intake_photos import PhotoError, attach_photo, decode_photo, download_photo, kakao_photo_url
 from app.routes.lost_reports import router
 
 
@@ -33,9 +33,6 @@ def handle(state, message, extra=None):
 
 
 class PhotoTests(unittest.TestCase):
-    def setUp(self):
-        self.enterContext(patch("app.intake_photos.analyze_photo", return_value={}))
-
     def test_missing_color_is_asked_before_confirmation(self):
         fields = {key: value for key, value in FIELDS.items() if key != "color"}
         turn = handle_message({}, "지갑 분실", extract=lambda *_: fields)
@@ -119,8 +116,6 @@ class PhotoTests(unittest.TestCase):
 @unittest.skipUnless(os.getenv("TEST_DATABASE_URL"), "TEST_DATABASE_URL 필요")
 class PhotoDatabaseTests(unittest.TestCase):
     def setUp(self):
-        self.enterContext(patch("app.intake_photos.analyze_photo", return_value={}))
-        self.enterContext(patch("app.routes.lost_reports.analyze_photo", return_value={}))
         self.url = os.environ["TEST_DATABASE_URL"]
         self.schema = "test_photos_" + uuid4().hex
         with psycopg.connect(self.url, autocommit=True) as conn:
@@ -135,46 +130,6 @@ class PhotoDatabaseTests(unittest.TestCase):
     def cleanup_schema(self):
         with psycopg.connect(self.url, autocommit=True) as conn:
             conn.execute(sql.SQL("DROP SCHEMA {} CASCADE").format(sql.Identifier(self.schema)))
-
-    def test_all_photo_entrypoints_call_matching_and_persist_extracted_fields(self):
-        from app.kakao import app as kakao_app
-        from app import matching_photo
-        web_app = FastAPI()
-        web_app.include_router(router)
-        api = Mock()
-        api.photo.side_effect = lambda _: decode_photo(png())
-        with patch("app.intake_photos.analyze_photo", wraps=analyze_photo), \
-                patch("app.routes.lost_reports.analyze_photo", wraps=analyze_photo), \
-                patch.object(matching_photo, "photo_conditions", return_value=(
-                    "지갑", None, "블랙(검정)색", {"재질": "가죽"})) as analysis, \
-                patch("app.telegram.handle_message", side_effect=handle), \
-                patch("app.kakao.handle_message", side_effect=handle), \
-                patch("app.kakao.download_photo", side_effect=lambda *_: decode_photo(png())):
-            with TestClient(web_app) as client:
-                result = client.post("/api/lost-reports", data={**FIELDS, "color": "블루(파랑)색"},
-                    files={"photo": ("photo.png", png(), "image/png")})
-                self.assertEqual(result.status_code, 201)
-            telegram.process_update(api, "telegram:analysis", {"update_id": 1, "message": {
-                "from": {"id": 42}, "chat": {"id": 42, "type": "private"},
-                "photo": [{"file_id": "photo", "width": 24, "height": 16}]}})
-            with TestClient(kakao_app) as client:
-                result = client.post("/kakao/skill", headers={"X-Skill-Key": "test-secret"}, json={
-                    "bot": {"id": "test-bot"}, "userRequest": {"user": {"id": "photo-user"},
-                    "utterance": "https://secure.kakaocdn.net/analysis.jpg"}})
-                self.assertEqual(result.status_code, 200)
-            self.assertEqual(analysis.call_count, 3)
-        with store.connect() as conn:
-            web_fields = conn.execute("SELECT fields FROM lost_reports").fetchone()["fields"]
-            kakao_state = conn.execute("SELECT state FROM kakao_intake_sessions").fetchone()["state"]
-            self.assertEqual(conn.execute("SELECT count(*) AS n FROM intake_photos").fetchone()["n"], 3)
-        self.assertEqual(web_fields["color"], "블루(파랑)색")
-        self.assertEqual(web_fields["public_features"], "재질: 가죽")
-        tg_state = telegram_store.session("telegram:analysis", "42")["state"]
-        for state in (kakao_state, tg_state):
-            self.assertEqual(state["fields"]["item_name"], "지갑")
-            self.assertEqual(state["fields"]["color"], "블랙(검정)색")
-            self.assertEqual(state["asked_field"], "lost_date")
-            self.assertEqual(state["photo_fields"]["public_features"], "재질: 가죽")
 
     def test_form_schema_validation_optional_photo_and_storage(self):
         app = FastAPI()

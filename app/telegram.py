@@ -140,7 +140,7 @@ def process_update(api, bot_id, update):
         elif len(message) > 2000:
             answer = reply("한 번에 2,000자 이내로 보내주세요. 이전 입력은 유지됩니다.")
         elif message == "습득물 검색":
-            turn = search_turn(saved.get("state") or {})
+            turn = search_turn(saved.get("state") or {}, bot_id=bot_id, user_id=user_id)
             answer = turn.answer
         elif message == "도움말":
             answer = reply(HELP, button("분실물 접수"))

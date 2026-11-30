@@ -9,7 +9,7 @@ from psycopg.types.json import Jsonb
 from agents.lost_intake import Turn, new_state
 from agents.lost_schema import Color, LostReport
 from app import intake_store as store
-from app.intake_photos import MAX_PHOTO, PhotoError, analyze_photo, decode_photo, photo_field_additions, save_photo
+from app.intake_photos import MAX_PHOTO, PhotoError, decode_photo, save_photo
 
 router = APIRouter(prefix="/api", tags=["분실물 접수"])
 
@@ -32,7 +32,6 @@ def create_lost_report(item_name: str = Form(...), lost_date: date = Form(...),
         finally:
             photo.file.close()
         fields["photo"] = image.id
-        fields.update(photo_field_additions(fields, analyze_photo(image, item_name)))
     state = {**new_state(), "fields": fields}
     user_id = uuid4().hex
     with store.connect() as conn:

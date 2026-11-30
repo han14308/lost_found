@@ -12,7 +12,7 @@ from psycopg.conninfo import conninfo_to_dict
 from psycopg.types.json import Jsonb
 
 from agents.lost_schema import LostReport
-from app.intake_photos import save_photo
+from app.intake_photos import Photo, save_photo
 
 ROOT = Path(__file__).resolve().parents[1]
 load_dotenv(ROOT / ".env")
@@ -30,6 +30,19 @@ def connect():
 def initialize():
     with connect() as conn:
         create_tables(conn)
+
+
+def report_photo(bot_id, user_id, draft_id, photo_id):
+    """요청한 사용자의 확정 접수에 연결된 사진만 검색 서버로 전달한다."""
+    with connect() as conn:
+        row = conn.execute("""SELECT p.id,p.mime,p.data FROM intake_photos p
+            JOIN lost_reports r ON r.draft_id=p.draft_id
+                AND r.bot_id=p.bot_id AND r.user_id=p.user_id
+            WHERE p.bot_id=%s AND p.user_id=%s AND p.draft_id=%s AND p.id=%s
+                AND r.fields->>'photo'=p.id""", (bot_id, user_id, draft_id, photo_id)).fetchone()
+    if row is None:
+        raise ValueError("이 접수의 사진을 확인할 수 없습니다.")
+    return Photo(row["id"], bytes(row["data"]), row["mime"])
 
 
 def create_tables(conn):
