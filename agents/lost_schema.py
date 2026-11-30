@@ -1,13 +1,15 @@
 """접수 스키마. 필수 여부·형식·추가 질문을 여기에서 함께 정의한다."""
 from copy import deepcopy
+from datetime import date
 from typing import Literal
 
 from pydantic import BaseModel, ConfigDict, Field, ValidationInfo, create_model, field_validator
 
-from agents.categories import CATEGORIES
+from agents.categories import CATEGORIES, COLORS, color_label
 
 UNKNOWN_ANSWERS = {"모름", "몰라요", "기억 안 나요", "없음", "없어요", "건너뛰기", "확인 불가"}
 Category = Literal[tuple(CATEGORIES)]
+Color = Literal[tuple(COLORS)]
 
 
 class SubwayStation(BaseModel):
@@ -31,19 +33,19 @@ class LostReport(BaseModel):
     item_name: str = Field(min_length=1, max_length=100, title="물품",
         description="잃어버린 물건의 종류 또는 이름",
         json_schema_extra={"question": "어떤 물건을 잃어버리셨나요? 예: 지갑, 아이폰"})
-    lost_at: str = Field(min_length=1, max_length=150, title="분실 시점",
-        description="분실 날짜와 시간 또는 대략적인 범위. 모른다고 답하면 확인 불가",
-        json_schema_extra={"question": "언제 잃어버리셨나요? 대략적인 날짜와 시간도 괜찮습니다. 모르면 '모름'이라고 해주세요."})
-    lost_place: str = Field(min_length=1, max_length=200, title="분실 장소",
+    lost_date: date = Field(title="분실 날짜",
+        description="분실 날짜 YYYY-MM-DD. 날짜를 알 수 없으면 추측하지 않고 null",
+        json_schema_extra={"question": "언제 잃어버리셨나요? 분실 날짜를 알려주세요. 예: 2026-11-30"})
+    place: str = Field(min_length=1, max_length=200, title="분실 장소",
         description="분실 장소, 마지막으로 본 곳 또는 이동 경로",
         json_schema_extra={"question": "어디에서 잃어버리셨나요? 마지막으로 본 장소나 이동 경로도 좋습니다. 모르면 '모름'이라고 해주세요."})
-    color: str = Field(min_length=1, max_length=100, title="색상",
-        description="물품의 색상",
-        json_schema_extra={"question": "물건의 색상은 무엇인가요? 기억나지 않으면 '모름'이라고 해주세요."})
-    public_features: str = Field(min_length=1, max_length=400, title="외관 특징",
+    color: Color = Field(title="색상",
+        description="matching 표준 색상 코드. 검은색은 블랙(검정)색. 불분명하면 null",
+        json_schema_extra={"question": "물건의 색상은 무엇인가요? 예: 검정, 흰색, 파랑, 빨강"})
+    public_features: str | None = Field(default=None, min_length=1, max_length=400, title="외관 특징",
         description="브랜드·모양·재질·크기 등 외관 특징. 개인 식별정보나 내용물은 제외",
         json_schema_extra={"question": "브랜드·모양·크기처럼 겉으로 구별할 특징이 있나요? 없으면 '없음'이라고 해주세요."})
-    private_features: str = Field(min_length=1, max_length=400, title="본인확인용 특징",
+    private_features: str | None = Field(default=None, min_length=1, max_length=400, title="본인확인용 특징",
         description="내용물·각인처럼 본인만 아는 비공개 특징",
         json_schema_extra={"question": "내용물·각인처럼 본인만 아는 특징이 있나요? 비공개로 저장합니다. 전체 카드번호·비밀번호는 쓰지 마세요. 없으면 '없음'이라고 해주세요."})
     category: Category | None = Field(default=None, title="분류", description="물품 대분류",
@@ -56,6 +58,8 @@ class LostReport(BaseModel):
     location: Location | None = Field(default=None, title="역·노선 후보",
         description="MCP 조회로만 확장한 위치 정보. 실제 분실 노선 확정값이 아님",
         json_schema_extra={"derived": True})
+    photo: str | None = Field(default=None, pattern=r"^[0-9a-f]{32}$", title="사진",
+        description="서버에 저장한 사진 ID", json_schema_extra={"derived": True})
 
     @field_validator("item_name")
     @classmethod
@@ -63,6 +67,11 @@ class LostReport(BaseModel):
         if value in UNKNOWN_ANSWERS or value == "미상":
             raise ValueError("물건의 종류는 필요합니다.")
         return value
+
+    @field_validator("color", mode="before")
+    @classmethod
+    def normalize_color(cls, value):
+        return (color_label(value) or value) if isinstance(value, str) else value
 
     @field_validator("sub_category")
     @classmethod
@@ -88,6 +97,20 @@ def make_extraction_schema():
 ExtractedFields = make_extraction_schema()
 QUESTIONS = {name: field.json_schema_extra["question"] for name, field in LostReport.model_fields.items()
              if "question" in field.json_schema_extra}
+
+
+def normalize_legacy_fields(fields):
+    """과거 접수를 현재 계약으로 읽는다. 원본·상대 날짜를 임의로 수정하지 않는다."""
+    fields = dict(fields)
+    if "lost_place" in fields:
+        fields.setdefault("place", fields.pop("lost_place"))
+    if "lost_at" in fields:
+        old_date = fields.pop("lost_at")
+        try:
+            fields.setdefault("lost_date", date.fromisoformat(old_date[:10]).isoformat())
+        except (ValueError, TypeError):
+            pass
+    return fields
 
 
 def format_location(location):

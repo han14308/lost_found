@@ -12,6 +12,7 @@ from psycopg.conninfo import conninfo_to_dict
 from psycopg.types.json import Jsonb
 
 from agents.lost_schema import LostReport
+from app.intake_photos import save_photo
 
 ROOT = Path(__file__).resolve().parents[1]
 load_dotenv(ROOT / ".env")
@@ -28,21 +29,34 @@ def connect():
 
 def initialize():
     with connect() as conn:
-        conn.execute("""CREATE TABLE IF NOT EXISTS kakao_intake_sessions (
-            bot_id TEXT NOT NULL, user_id TEXT NOT NULL,
-            state JSONB NOT NULL DEFAULT '{}', pending_event TEXT,
-            last_reply JSONB, PRIMARY KEY (bot_id, user_id))""")
-        conn.execute("""CREATE TABLE IF NOT EXISTS kakao_intake_events (
-            event_id TEXT PRIMARY KEY, request_key TEXT UNIQUE,
-            bot_id TEXT NOT NULL, user_id TEXT NOT NULL,
-            message TEXT NOT NULL, extra JSONB NOT NULL,
-            callback_url TEXT, status TEXT NOT NULL DEFAULT 'queued',
-            reply JSONB, callback_status TEXT,
-            created_at TIMESTAMPTZ NOT NULL DEFAULT now())""")
-        conn.execute("""CREATE TABLE IF NOT EXISTS lost_reports (
-            id BIGSERIAL PRIMARY KEY, draft_id TEXT UNIQUE NOT NULL,
-            bot_id TEXT NOT NULL, user_id TEXT NOT NULL,
-            fields JSONB NOT NULL, created_at TIMESTAMPTZ NOT NULL DEFAULT now())""")
+        create_tables(conn)
+
+
+def create_tables(conn):
+    conn.execute("""CREATE TABLE IF NOT EXISTS kakao_intake_sessions (
+        bot_id TEXT NOT NULL, user_id TEXT NOT NULL,
+        state JSONB NOT NULL DEFAULT '{}', pending_event TEXT,
+        last_reply JSONB, PRIMARY KEY (bot_id, user_id))""")
+    conn.execute("""CREATE TABLE IF NOT EXISTS kakao_intake_events (
+        event_id TEXT PRIMARY KEY, request_key TEXT UNIQUE,
+        bot_id TEXT NOT NULL, user_id TEXT NOT NULL,
+        message TEXT NOT NULL, extra JSONB NOT NULL,
+        callback_url TEXT, status TEXT NOT NULL DEFAULT 'queued',
+        reply JSONB, callback_status TEXT,
+        created_at TIMESTAMPTZ NOT NULL DEFAULT now())""")
+    conn.execute("""CREATE TABLE IF NOT EXISTS lost_reports (
+        id BIGSERIAL PRIMARY KEY, draft_id TEXT UNIQUE NOT NULL,
+        bot_id TEXT NOT NULL, user_id TEXT NOT NULL,
+        fields JSONB NOT NULL, created_at TIMESTAMPTZ NOT NULL DEFAULT now())""")
+    # Supabase의 공개 API로 대화·본인확인 정보를 읽을 수 없게 한다.
+    conn.execute("ALTER TABLE kakao_intake_sessions ENABLE ROW LEVEL SECURITY")
+    conn.execute("ALTER TABLE kakao_intake_events ENABLE ROW LEVEL SECURITY")
+    conn.execute("ALTER TABLE lost_reports ENABLE ROW LEVEL SECURITY")
+    conn.execute("""CREATE TABLE IF NOT EXISTS intake_photos (
+        draft_id TEXT PRIMARY KEY, id TEXT UNIQUE NOT NULL, bot_id TEXT NOT NULL,
+        user_id TEXT NOT NULL, mime TEXT NOT NULL, data BYTEA NOT NULL,
+        created_at TIMESTAMPTZ NOT NULL DEFAULT now())""")
+    conn.execute("ALTER TABLE intake_photos ENABLE ROW LEVEL SECURITY")
 
 
 @contextmanager
@@ -100,13 +114,14 @@ def complete(event, turn):
     state, answer = turn.state, turn.answer
     with connect() as conn:
         if turn.submit:
-            fields = LostReport.model_validate(state["fields"]).model_dump(exclude_none=True)
+            fields = LostReport.model_validate(state["fields"]).model_dump(mode="json", exclude_none=True)
             conn.execute("""INSERT INTO lost_reports (draft_id,bot_id,user_id,fields) VALUES (%s,%s,%s,%s)
                 ON CONFLICT (draft_id) DO NOTHING""",
                 (state["draft_id"], event["bot_id"], event["user_id"], Jsonb(fields)))
             number = conn.execute("SELECT id FROM lost_reports WHERE draft_id=%s", (state["draft_id"],)).fetchone()["id"]
             state["report_id"] = f"L-{number:06d}"
             answer["text"] = answer["text"].replace("{report_id}", state["report_id"])
+        save_photo(conn, turn, event["bot_id"], event["user_id"])
         conn.execute("""UPDATE kakao_intake_sessions SET state=%s, last_reply=%s, pending_event=NULL
             WHERE bot_id=%s AND user_id=%s AND pending_event=%s""",
             (Jsonb(state), Jsonb(answer), event["bot_id"], event["user_id"], event["event_id"]))

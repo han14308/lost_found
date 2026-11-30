@@ -18,6 +18,7 @@ uv pip install -r requirements.txt       # 처음 한 번
 
 - 브라우저에서 http://127.0.0.1:8000 (MCP 서버 8801은 웹 서버가 같이 켜고 끕니다)
 - 프로젝트 루트의 `.env` 또는 상위 폴더 `.env`에 `OPENAI_API_KEY` 필요. 모델은 `MCP_LAB_MODEL` (기본 `gpt-6-luna`)
+- `.env`에 `DATABASE_URL`도 설정합니다. 팀 Supabase Direct / Session pooler 또는 로컬 Compose PostgreSQL을 사용합니다.
 - 규칙 테스트(모델 없이): `.venv/bin/python -m tests.test_rules`
 - `.env`에 `DATABASE_URL` 필요: Supabase 대시보드 Connect → Direct → Method **Session pooler** 주소 (Direct connection 주소는 IPv6 전용이라 안 됨)
 - 등록한 데이터는 계속 쌓입니다 (서버를 다시 켜도 유지)
@@ -26,6 +27,56 @@ uv pip install -r requirements.txt       # 처음 한 번
   - Supabase `checkpoints` 등 4개 테이블: 그래프 중간 상태(PostgresSaver). 팀원이 등록한 승인 대기 건도 이어서 승인 가능
   - 내 컴퓨터에만: `uploads/` 사진 (git에는 안 올림)
   - `data/jobs.json`, `data/notices.json`, `data/checkpoints.sqlite`는 Postgres로 옮기기 전 기록 (지금은 안 씀)
+
+## 텔레그램 분실물 접수봇
+
+공개 HTTPS 주소나 터널 없이 텔레그램 **개인 채팅(DM)**에서 접수할 수 있습니다.
+카카오와 같은 LangGraph 접수 로직과 PostgreSQL `lost_reports`를 사용합니다.
+그룹·채널 메시지와 다른 사용자의 버튼 입력은 처리하지 않습니다.
+
+1. 텔레그램 [@BotFather](https://t.me/BotFather)에게 `/newbot`을 보내 봇을 만듭니다.
+2. 프로젝트 `.env`에 `TELEGRAM_BOT_TOKEN=발급받은토큰`을 입력합니다.
+   기존 `OPENAI_API_KEY`, `MCP_LAB_MODEL`, `DATABASE_URL`을 그대로 사용합니다. 카카오 설정은 필요 없습니다.
+3. 프로젝트 루트에서 실행합니다. 로컬 DB를 사용할 때만 Docker Desktop과 Compose가 필요합니다.
+
+```powershell
+docker compose up -d --wait # Supabase를 사용하면 생략
+.venv\Scripts\python.exe -X utf8 -m app.telegram --check
+.venv\Scripts\python.exe -X utf8 -m app.telegram
+```
+
+출력된 `https://t.me/봇이름`을 열어 **시작**을 누르고 분실 상황을 보내세요.
+예: `어제 강남역에서 검은 지갑을 잃어버렸어요` → 추가 질문 → 요약 → **접수하기** → 접수번호.
+요약에 본인확인용 특징은 표시하지 않으며, 프로젝트 내부에 저장합니다.
+
+| 명령 | 기능 |
+| --- | --- |
+| `/start` | 접수 시작 또는 기존 접수 이어하기 |
+| `/new` | 작성 중인 내용을 비우고 새 접수 |
+| `/cancel` | 작성 중인 접수 취소 (이미 확정된 신고는 삭제하지 않음) |
+| `/status` | 마지막 접수 결과와 버튼 다시 표시 |
+| `/help` | 사용 안내 |
+
+지하철역·노선 조회까지 사용하려면 별도 터미널에서 아래 MCP 서버를 실행합니다.
+
+```powershell
+.venv\Scripts\python.exe -X utf8 -m mcp_server.lost_mcp
+```
+
+조회 서버가 꺼져 있어도 입력한 장소는 유지되고 접수는 계속됩니다.
+텔레그램 봇은 PC와 실행 프로세스가 켜져 있는 동안 작동하며, 종료는 `Ctrl+C`입니다.
+같은 봇은 한 프로세스만 실행하고, 개발용으로 메시지를 순서대로 처리합니다.
+기존 웹훅이 설정된 봇은 실행 시 안내하고 종료하며 자동으로 웹훅을 삭제하지 않습니다.
+
+대화는 `telegram_intake_sessions`, 처리 결과는 `telegram_intake_updates`, 수신 위치는
+`telegram_polling_offsets`에 저장합니다. 재시작 후 대화를 이어가고 전송 재시도 때 중복 신고를 막습니다.
+전송 직후 프로세스가 중단되면 안내 메시지는 중복 표시될 수 있지만 신고 저장은 중복되지 않습니다.
+카카오의 대화·재시작 복구와 독립적으로 동작합니다.
+
+```powershell
+$env:TEST_DATABASE_URL = 'postgresql://lost_found:lost_found_dev@127.0.0.1:5433/lost_found'
+.venv\Scripts\python.exe -X utf8 -m unittest discover -s tests -p test_telegram.py -v
+```
 
 ## 터미널 접수와 MCP 역·노선 조회
 
@@ -48,7 +99,7 @@ uv pip install -r requirements.txt       # 처음 한 번
   [공개 노선도 데이터](https://www.seoulmetro.co.kr/kr/getLineData.do)를 읽고 1시간 동안 메모리에 캐시합니다.
   API 키는 필요하지 않으며, 해당 노선도에 수록된 수도권 역만 조회합니다. 전국 역 전체나 실시간 운행 정보는 아닙니다.
 
-예: `강남역 2번 출구`를 입력하면 원문 `lost_place`는 그대로 유지하고 다음 정보를 추가합니다.
+예: `강남역 2번 출구`를 입력하면 원문 `place`는 그대로 유지하고 다음 정보를 추가합니다.
 
 ```json
 {
@@ -78,11 +129,12 @@ uv pip install -r requirements.txt       # 처음 한 번
 .venv\Scripts\python.exe -X utf8 -m unittest discover -s tests -p test_subway.py -v
 ```
 
+
 ## 카카오톡 분실물 접수 서버
 
 카카오는 메시지 전달과 말풍선 표시만 맡습니다. 대화 내용은 Python에서 처리하며,
-기존 습득물 웹 앱과 독립적으로 `8001` 포트에서 실행합니다. 현재 구현은 **텍스트 접수**입니다.
-사진 입력, 습득물 매칭, 경찰 시스템에 실제 신고하는 연동은 포함하지 않습니다.
+기존 습득물 웹 앱과 독립적으로 `8001` 포트에서 실행합니다. 텍스트와 선택 사진 1장을 접수합니다.
+사진은 첨부 저장만 합니다. 습득물 매칭은 텍스트 조건만 사용하며, 사진 검색과 경찰 시스템에 실제 신고하는 연동은 포함하지 않습니다.
 
 ### 코드 읽는 순서
 
@@ -94,7 +146,7 @@ uv pip install -r requirements.txt       # 처음 한 번
 6. [`app/intake_store.py`](app/intake_store.py)의 `complete()` — 스키마를 다시 검사하고 확인된 신고와 대화 상태를 함께 저장합니다.
 7. `kakao_response()` / `deliver_callback()` — 결과를 카카오 말풍선으로 변환하고 전달합니다.
 
-예: `어제 강남역에서 검은 지갑을 잃어버렸어요` → 누락된 특징 질문 → 요약 → **접수하기** → 접수번호.
+예: `어제 강남역에서 검은 지갑을 잃어버렸어요` → 필수 정보가 모두 있으면 바로 요약 → **접수하기** → 접수번호.
 LangChain의 `with_structured_output()`이 자연어에서 값을 추출하고 LangGraph가 다음 흐름으로 처리합니다.
 
 ```text
@@ -105,15 +157,15 @@ LangChain의 `with_structured_output()`이 자연어에서 값을 추출하고 L
 ```
 
 한 메시지에 여러 값이 있으면 한꺼번에 반영하고, 짧은 답변은 직전 질문과 함께 해석합니다.
-필수 응답은 물품·분실 시점·분실 장소·색상·외관 특징·본인확인용 특징이며, 분류·브랜드는 선택입니다.
-물품 종류 외의 필수 응답은 사용자가 명시적으로 `모름`/`없음`이라고 답할 수 있습니다. AI가 빈칸을 추측해서 채우지는 않도록 지시합니다.
+필수 입력은 `item_name`(문자열), `lost_date`(날짜), `place`(문자열), `color`(matching 표준 색상 코드)입니다. 사진·특징·분류·브랜드는 선택입니다.
+분실 날짜는 `YYYY-MM-DD`로 검증합니다. 날짜를 모른다고 하면 임의로 저장하지 않고 날짜를 다시 질문합니다.
 필수 여부는 `LostReport`의 기본값 유무로 정하며, 부분 추출용 `ExtractedFields`도 이 스키마에서 생성합니다.
 누락 항목 검사·확인 버튼 검증·중복 접수 방지는 코드가 담당합니다.
 
 추가 질문을 반환하면 이번 그래프 실행은 종료합니다. 다음 카카오 메시지가 오면 PostgreSQL에서 저장된 상태를
 읽어 다시 `invoke()`하므로 대화가 이어집니다. `interrupt()`나 LangGraph 체크포인터는 사용하지 않습니다.
 대화 상태와 신고를 하나의 DB 트랜잭션으로 저장하는 기존 구조를 유지합니다.
-기존 습득물 앱의 저장 방식은 main 코드 그대로입니다.
+습득물 작업·공고·승인 대기 체크포인트는 `develop`의 Supabase 테이블 구조를 공유합니다.
 
 ### 로컬 실행 (PowerShell)
 
@@ -124,11 +176,45 @@ docker compose up -d --wait
 .venv\Scripts\python.exe -m uvicorn app.kakao:app --host 127.0.0.1 --port 8001
 ```
 
-- `DATABASE_URL`: 위 Compose용 연결 문자열은 `env.example`에 있습니다.
+- `DATABASE_URL`: 로컬 Compose 또는 팀 Supabase의 **Direct / Session pooler** 연결 문자열을 사용합니다. 세션 잠금을 사용하므로 Transaction pooler(6543)는 사용하지 않습니다. Supabase를 쓰면 위 Docker 실행은 생략합니다.
 - `OPENAI_API_KEY`, `MCP_LAB_MODEL`: AI 정보 추출에 사용합니다.
 - `KAKAO_SKILL_SECRET`: 직접 생성한 충분히 긴 임의 문자열. 아래 스킬 헤더와 같아야 합니다.
 - `KAKAO_BOT_ID`: 챗봇 설정 화면의 봇 ID. 설정하면 다른 봇의 요청을 거절합니다.
 - `.env`와 키는 Git에 올리지 않습니다. 서버는 `--workers 1`로 실행합니다.
+
+### develop DB와 봇 통합
+
+현재 브랜치는 `develop` 최신 변경(32eca2c)을 병합하고 텍스트 매칭을 기존 봇에 연결했습니다. `.env`의 `DATABASE_URL` 하나로 웹 앱·MCP·카카오·텔레그램이 같은 PostgreSQL에 연결됩니다.
+
+| 테이블 | 용도 |
+| --- | --- |
+| `jobs` | 습득물 등록 작업과 담당자 승인 대기 목록 |
+| `notices` | 습득물 공고. `verify`는 공개 Resource에서 제외 |
+| `checkpoints`, `checkpoint_blobs`, `checkpoint_writes`, `checkpoint_migrations` | 습득물 그래프 재시작·승인 재개 |
+| `lost_reports` | 웹 폼과 두 봇이 확정한 분실물 접수 |
+| `intake_photos` | 접수 사진 바이트. 신고의 `fields.photo` ID로 연결하고 RLS로 공개 접근 차단 |
+| `kakao_intake_sessions`, `kakao_intake_events` | 카카오 대화·요청·콜백 상태 |
+| `telegram_intake_sessions`, `telegram_intake_updates`, `telegram_polling_offsets` | 텔레그램 대화·중복 방지·수신 위치 |
+
+서버는 테이블을 만들고 RLS를 활성화합니다. 서버에는 테이블 생성·소유 권한이 있는 DB 연결을 사용하고, Supabase 공개 API용 키를 `DATABASE_URL`에 넣지 않습니다.
+`lost_reports`(분실물)와 `notices`(습득물)는 같은 DB의 별도 테이블이며, 접수 확정 뒤 습득물 검색 버튼으로 텍스트 후보를 조회합니다.
+현재 브랜치의 이전 습득물 초안에서 제공하지 않는 색상·기관·상세내용은 빈 값으로 저장하며, 공개 특징의 색상이 있으면 사용합니다.
+
+기존 로컬 봇 접수 데이터를 옮길 때는 **원본·대상의 카카오 서버와 텔레그램 폴러를 모두 종료**한 뒤 실행합니다.
+`.env`의 `DATABASE_URL`은 대상 Supabase로 설정합니다.
+
+```powershell
+$env:SOURCE_DATABASE_URL = 'postgresql://lost_found:lost_found_dev@127.0.0.1:5433/lost_found'
+.venv\Scripts\python.exe -m app.migrate_intake          # 원본 건수 확인
+.venv\Scripts\python.exe -m app.migrate_intake --apply  # 백업 후 이관
+Remove-Item Env:SOURCE_DATABASE_URL
+```
+
+접수용 6개 테이블만 복사하고 기존 습득물·작업·체크포인트는 유지합니다.
+접수번호·대화·확인 버튼·텔레그램 수신 위치를 보존하고 다음 접수번호도 이어집니다.
+대상에 다른 접수 데이터가 있으면 전체 이관을 취소하며, 이미 동일하게 이관된 데이터는 다시 복사하지 않습니다.
+원본 DB는 유지하고 별도 백업을 Git 제외 경로 `data/intake-backup-*.json`에 저장합니다. 백업에는 비공개 접수 정보가 있으므로 공유하지 않습니다.
+이관이 끝나면 새 `DATABASE_URL`로 봇을 다시 실행합니다.
 
 ### 카카오 관리자센터 설정
 
@@ -167,8 +253,8 @@ AI 호출은 가짜 추출기로 대체합니다. PostgreSQL 테스트는 임시
 | 주소 | 화면 | 상태 |
 | --- | --- | --- |
 | `/` | 습득물 등록 · 작업 목록 · 초안 검토 · 최근 등록된 습득물 | 동작 |
-| `/lost_new.html` | 분실물 신고 | UI만 |
-| `/lost.html` | 분실물 확인 (내 신고, 매칭 후보) | UI만 (예시 데이터) |
+| `/lost_new.html` | 분실물 신고 | DB 접수·사진 첨부 |
+| `/lost.html` | 분실물 텍스트 매칭 | 실제 공고 검색 |
 | `/notice.html?id=F-0001` | 상세 보기 (경찰민원24 "분실물 상세 보기" 모양). id 없으면 예시 | 동작 (상세내용은 등록 때 표준 문구로 만든 것) |
 
 ## 폴더
@@ -194,5 +280,57 @@ tests/         모델 없이 도는 규칙 테스트
 
 ## 아직 안 된 것
 
-- 습득 시각, 유실물 상태(보관중·종결) 관리
-- 분실물 신고 저장, 분실물–습득물 매칭(노션 4-3), 본인 확인
+- 상세내용 문구를 에이전트가 쓰는 기능 (지금은 화면에서 표준 문구에 공개 특징을 끼워 넣어 보여 줌), 접수기관·보관장소·연락처·습득 시각 입력
+- 웹 화면의 분실물 신고 저장(봇 접수는 DB 저장 완료), 분실물–습득물 매칭(노션 4-3), 본인 확인
+- 여러 웹 서버에서 동시에 같은 승인 작업을 처리하는 분산 작업 큐
+
+
+## 분실물 폼 API와 사진 첨부
+
+`POST /api/lost-reports`는 `multipart/form-data`를 받습니다. 구현은 `app/routes/lost_reports.py`입니다.
+
+```python
+item_name: str = Form(...)
+lost_date: date = Form(...)
+place: str = Form(...)
+color: Literal[tuple(COLORS)] = Form(...)
+photo: UploadFile | None = File(None)
+```
+
+성공 응답은 `201`, `{"report_id":"L-000002","status":"submitted","has_photo":true}` 형식입니다.
+웹 서버(`app.main`, 8000)의 `/lost_new.html`에서 이 API를 사용합니다.
+카카오 서버(8001)에도 같은 API를 제공하며 이 서버에서는 `X-Skill-Key` 인증이 필요합니다.
+스킬 엔드포인트 `/kakao/skill`은 카카오 규격의 JSON을 계속 받습니다.
+
+- 사진은 선택 1장, 최대 10MB, JPG/PNG/WEBP/GIF입니다. 이미지 바이트를 실제로 검증하고 EXIF를 제거한 JPEG로 저장합니다(최대 2048px, GIF는 첫 프레임).
+- 텔레그램은 개인 채팅의 사진/이미지 파일과 캡션을 받습니다. 요약의 접수하기 버튼을 누르기 전에 보내세요. 다시 보내면 기존 사진을 교체하고 확인 버튼을 갱신합니다.
+- 카카오는 스킬 `userRequest.utterance`에 전달되는 카카오 CDN 사진 URL, 또는 `action.params.secureimage` 이미지 보안 전송 값을 처리합니다. 사진은 한 장씩 보내세요. 관리자 설정에 따라 사진이 스킬로 전달되는지는 실제 채널에서 확인해야 합니다.
+- 두 봇 모두 이미 확정된 신고의 사진은 바꾸지 않습니다. 새 접수를 시작하세요.
+- `lost_reports.fields`에 ISO 날짜와 사진 ID를 저장하며, 사진 바이트는 같은 DB의 `intake_photos`에 대화 상태와 함께 트랜잭션으로 저장합니다. 공개 사진 다운로드 API는 제공하지 않습니다.
+- 과거 미완료 대화의 `lost_place`는 `place`로 읽고, `lost_at`의 절대 날짜만 `lost_date`로 변환합니다. 과거의 '어제'는 현재 날짜로 재해석하지 않고 다시 묻습니다. 과거 확정 신고 원본은 유지합니다.
+
+사진·폼 검증 테스트: `tests/test_intake_photos.py`. DB 통합 테스트는 운영 DB가 아닌 별도 임시 DB를 `TEST_DATABASE_URL`과 `DATABASE_URL`에 설정해 실행하세요.
+
+
+## develop 텍스트 매칭 통합 (2026-11-30)
+
+- `matching/`은 develop에서 병합한 독립 서비스 원본입니다. 루트 앱의 `app/search.py`는 그 텍스트 검색 기준을 현재 PostgreSQL `notices`에 적용하는 어댑터입니다. 공개 특징 정제는 `matching.app.embeddings`의 공통 함수를 사용합니다.
+- 필수 계약은 `item_name: str`, `lost_date: date`, `place: str`, `color: Literal[tuple(COLORS)]`입니다. `GET /api/categories`에서 색상 목록을 받습니다. 봇의 자연어 `검정`/`검은색`은 `블랙(검정)색`으로 정규화됩니다. 웹/API는 목록의 표준 코드를 보냅니다.
+- `POST /api/search`는 동일한 multipart 폼을 받고 `{"mode":"text","notices":[...]}`를 반환합니다. 사진을 보내면 422로 준비 중임을 안내합니다. 사진 첨부 저장은 `/api/lost-reports`에서 계속 지원합니다.
+- 웹은 `/lost.html`, 카카오·텔레그램은 접수 확정 후 **습득물 검색** 버튼을 사용합니다. 접수 사진·본인확인 특징은 검색 모델에 전달하지 않습니다. 검색 오류는 접수 확정을 취소하지 않으며 다시 검색할 수 있습니다.
+- 조건: 습득일 >= 분실일, 장소 부분 문자열 일치, 확인된 대·소분류와 색상 일치. 날짜·공고번호 오름차순입니다. API는 전체 후보를, 봇은 앞 5건을 표시합니다. 사진 벡터·유사도 점수·조건 자동 완화는 현재 연결하지 않았습니다. Ollama는 이 텍스트 경로에 필요 없습니다.
+- 애매한 지점: 역 출구나 이동 경로 전체를 입력하면 공고 장소와 부분 일치하지 않을 수 있습니다. 위치 범위 완화 및 후보 점수 기준은 별도 합의가 필요합니다. 분류가 불명확하면 해당 조건을 걸지 않는 develop의 방식을 유지합니다.
+- 기존 공고의 `검정`처럼 저장된 색상도 조회 시 표준 코드로 비교합니다. 기존 신고 원본은 일괄 수정하지 않습니다.
+- 작업 복구: 새 작업에 `worker_owner`를 기록합니다. 같은 PC/프로젝트의 웹 서버가 재시작되면 중단된 `queued/running` 작업을 DB에서도 `failed`로 전환하고 재등록을 안내합니다. 승인 대기와 다른 팀원의 작업은 보존합니다. 소유자 표시가 없는 과거 작업은 자동으로 변경하지 않습니다. 자동 재실행은 아닙니다. 동일 PC에서 웹 서버는 한 인스턴스만 실행하세요.
+- 테스트: `tests/test_search_integration.py`에서 표준 색상, 검색 API, SQL 후보 필터, 공개 정보, 두 봇의 검색 및 작업 복구를 검증합니다.
+
+
+### 통합 접수·검색 흐름
+
+1. 카카오/텔레그램 문장 → `agents/lost_intake.py`에서 필드 추출 → `LostReport` 검증. 부족한 필드만 질문합니다.
+2. `item_name`, `lost_date`, `place`, `color`가 채워지면 요약과 확인 버튼을 표시합니다. 사진은 선택 첨부입니다.
+3. 접수하기 버튼 → 대화 상태·접수·사진을 DB에 함께 저장합니다. 이 시점에는 검색을 자동 실행하지 않습니다.
+4. 습득물 검색 버튼 → `app/intake_search.py` → `app/search.py` → 공개 습득물 `notices`를 읽어 후보를 반환합니다. 사진·본인확인 특징은 검색에 사용하지 않습니다.
+5. 웹 `/lost_new.html`은 같은 스키마의 접수 API를 호출하고, `/lost.html`은 접수 저장 없이 검색 API를 직접 호출합니다.
+
+공통 스키마는 `agents/lost_schema.py`, 색상·분류 기준은 루트 `agents/categories.py`입니다. 과거 `lost_at`/`lost_place` 변환은 `normalize_legacy_fields()` 한 곳에서 담당하며 미완료 대화와 과거 확정 접수 검색에 함께 사용합니다. 확정 접수 원본은 변경하지 않습니다. 과거 상대 날짜는 현재 날짜로 해석하지 않고 재입력을 안내합니다.

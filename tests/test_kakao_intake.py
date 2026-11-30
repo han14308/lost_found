@@ -16,8 +16,8 @@ from agents.lost_schema import ExtractedFields, LostReport
 from app import intake_store as store
 from app.kakao import app
 
-FIELDS = {"item_name": "지갑", "category": "지갑", "color": "검정", "brand": "확인 불가",
-          "lost_at": "2026-11-26 저녁 7시쯤", "lost_place": "강남역 2번 출구",
+FIELDS = {"item_name": "지갑", "category": "지갑", "color": "블랙(검정)색", "brand": "확인 불가",
+          "lost_date": "2026-11-26", "place": "강남역 2번 출구",
           "public_features": "가죽 반지갑", "private_features": "안쪽에 별 각인"}
 
 
@@ -44,10 +44,10 @@ class ConversationTests(unittest.TestCase):
 
     def test_missing_information_and_unknown(self):
         turn = fake_handle({}, "지갑 잃어버렸어요")
-        self.assertEqual(turn.state["asked_field"], "lost_at")
+        self.assertEqual(turn.state["asked_field"], "lost_date")
         turn = fake_handle(turn.state, "모름")
-        self.assertEqual(turn.state["fields"]["lost_at"], "확인 불가")
-        self.assertEqual(turn.state["asked_field"], "lost_place")
+        self.assertNotIn("lost_date", turn.state["fields"])
+        self.assertEqual(turn.state["asked_field"], "lost_date")
         self.assertFalse(turn.submit)
 
     def test_summary_hides_private_features_and_requires_button(self):
@@ -66,10 +66,10 @@ class ConversationTests(unittest.TestCase):
         unchanged = fake_handle(editing.state, "도움말")
         self.assertEqual(unchanged.state["stage"], "editing")
         changed = fake_handle(editing.state, "남색으로 바꿔주세요")
-        self.assertEqual(changed.state["fields"]["color"], "남색")
+        self.assertEqual(changed.state["fields"]["color"], "다크블루(어두운파랑)색")
         stale = fake_handle(changed.state, "접수하기", {"confirm_token": old_token})
         self.assertFalse(stale.submit)
-        self.assertEqual(stale.state["fields"]["color"], "남색")
+        self.assertEqual(stale.state["fields"]["color"], "다크블루(어두운파랑)색")
 
     def test_cancel_and_restart(self):
         turn = fake_handle({}, "전체 정보")
@@ -82,7 +82,7 @@ class ConversationTests(unittest.TestCase):
     def test_natural_input_then_short_answers_preserve_known_fields(self):
         extracts = {
             "어제 강남역에서 검은 지갑 잃어버렸어요": {
-                "item_name": "지갑", "lost_at": "2026-11-26", "lost_place": "강남역", "color": "검정"},
+                "item_name": "지갑", "lost_date": "2026-11-26", "place": "강남역", "color": "블랙(검정)색"},
             "가죽 반지갑이요": {"public_features": "가죽 반지갑"},
             "안쪽에 별 각인이 있어요": {"private_features": "별 각인"},
         }
@@ -91,16 +91,16 @@ class ConversationTests(unittest.TestCase):
         for message in extracts:
             turn = handle_message(turn.state if turn else {}, message, extract=lambda msg, _: extracts[msg])
             asked.append(turn.state["asked_field"])
-        self.assertEqual(asked, ["public_features", "private_features", None])
-        self.assertEqual(turn.state["fields"]["lost_place"], "강남역")
+        self.assertEqual(asked, [None, None, None])
+        self.assertEqual(turn.state["fields"]["place"], "강남역")
         self.assertEqual(turn.state["stage"], "confirming")
         # 선택 항목은 생략해도 확정 가능하다. 추출 모델도 같은 필드 정의를 사용한다.
         self.assertNotIn("brand", turn.state["fields"])
-        self.assertEqual(set(ExtractedFields.model_fields), set(LostReport.model_fields) - {"location"})
+        self.assertEqual(set(ExtractedFields.model_fields), set(LostReport.model_fields) - {"location", "photo"})
         self.assertEqual(turn.state["missing_fields"], [])
 
     def test_invalid_values_are_reasked_and_cannot_be_confirmed(self):
-        for field, bad_value in [("item_name", "모름"), ("lost_place", " "),
+        for field, bad_value in [("item_name", "모름"), ("place", " "),
                                  ("color", "x" * 101), ("category", "invalid-category")]:
             with self.subTest(field=field):
                 state = {**new_state(), "stage": "confirming", "confirm_token": "old-token",
@@ -111,7 +111,7 @@ class ConversationTests(unittest.TestCase):
                 self.assertIsNone(turn.state["confirm_token"])
         state = {**new_state(), "stage": "confirming", "confirm_token": "old-token", "fields": {"item_name": "지갑"}}
         turn = fake_handle(state, "접수하기", {"confirm_token": "old-token"})
-        self.assertEqual(turn.state["asked_field"], "lost_at")
+        self.assertEqual(turn.state["asked_field"], "lost_date")
         self.assertFalse(turn.submit)
 
     def test_unknown_item_still_requires_item_type(self):
@@ -197,6 +197,24 @@ class PostgresKakaoTests(unittest.TestCase):
             self.assertEqual(self.send(client, " " * 3).status_code, 422)
             self.assertEqual(self.send(client, "x" * 2001).status_code, 422)
 
+    def test_admin_test_bot_id_keeps_separate_state(self):
+        with TestClient(app) as client:
+            self.send(client, "전체 정보")
+            payload = self.payload("결과 확인")
+            payload["bot"]["id"] = "test-bot!"
+            self.assertEqual(client.post("/kakao/skill", json=payload).status_code, 401)
+            response = client.post("/kakao/skill", json=payload, headers=self.headers)
+            self.assertEqual(response.status_code, 200)
+            self.assertIn("분실한 물건을 말씀해주세요", response.text)
+            self.assertNotIn("접수할까요", response.text)
+            payload["userRequest"]["utterance"] = "전체 정보"
+            self.assertEqual(client.post("/kakao/skill", json=payload, headers=self.headers).status_code, 200)
+            self.assertIsNotNone(store.latest_reply("test-bot!", "alice"))
+            self.assertIsNotNone(store.latest_reply("test-bot", "alice"))
+            for invalid_id in ("another-bot!", "test-bot!!", "test-bot-other"):
+                payload["bot"]["id"] = invalid_id
+                self.assertEqual(client.post("/kakao/skill", json=payload, headers=self.headers).status_code, 403)
+
     def test_callback_response_delivery_and_deduplication(self):
         with TestClient(app) as client, patch("app.kakao.httpx.Client") as http:
             remote = http.return_value.__enter__.return_value
@@ -247,10 +265,10 @@ class PostgresKakaoTests(unittest.TestCase):
             self.assertIn("언제", str(self.last(client)))
         with TestClient(app) as client:
             self.send(client, "모름")
-            self.assertIn("어디", str(self.last(client)))
+            self.assertIn("언제", str(self.last(client)))
             with store.connect() as conn:
                 state = conn.execute("SELECT state FROM kakao_intake_sessions").fetchone()["state"]
-                self.assertEqual(state["fields"], {"item_name": "지갑", "category": "지갑", "lost_at": "확인 불가"})
+                self.assertEqual(state["fields"], {"item_name": "지갑", "category": "지갑"})
 
     def test_storage_rejects_invalid_confirmed_report(self):
         store.initialize()

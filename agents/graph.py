@@ -7,6 +7,8 @@ registration → verification ─(불일치, 재시도 남음)→ registration
                                           └ 폐기 → END
 """
 import os
+import atexit
+from functools import lru_cache
 
 from langgraph.checkpoint.postgres import PostgresSaver   # pip: langgraph-checkpoint-postgres
 from langgraph.graph import END, START, StateGraph
@@ -44,15 +46,15 @@ def assemble(checkpointer=None):
     return builder.compile(checkpointer=checkpointer)
 
 
-# InMemorySaver는 재시작하면 사라짐 → 수업에서는 SqliteSaver(내 컴퓨터 파일)로 이어 갔다.
-# 팀원끼리 승인 대기 건을 서로 이어 받으려면 State도 같은 DB에 있어야 해서 PostgresSaver(Supabase)로 바꿈.
-# 쓰는 법은 SqliteSaver와 같다: checkpointer를 compile에 넘기고, invoke 때 thread_id를 준다.
-# `with PostgresSaver.from_conn_string(...)`은 블록이 끝나면 닫히므로, 서버처럼 계속 켜 두는 곳에서는 연결 풀을 직접 넘긴다.
-pool = ConnectionPool(os.environ["DATABASE_URL"], min_size=1, max_size=5, open=True,   # 대기열 스레드(MAX_RUNNING=5)가 나눠 씀. 평소엔 1개만 열어 둠
-                      kwargs={"autocommit": True, "prepare_threshold": 0, "row_factory": dict_row})   # PostgresSaver가 요구하는 설정
-checkpointer = PostgresSaver(pool)
-checkpointer.setup()                              # 체크포인트 테이블이 없으면 만듦 (있으면 그대로)
-with pool.connection() as conn:                   # State에 습득자명·초안이 들어 있음 → Supabase 공개 API(anon)로는 못 읽게
-    for table in ("checkpoints", "checkpoint_blobs", "checkpoint_writes", "checkpoint_migrations"):
-        conn.execute(f"alter table {table} enable row level security")
-graph = assemble(checkpointer)                    # interrupt에는 checkpointer + thread_id가 필수
+@lru_cache(maxsize=1)
+def get_graph():
+    """웹 작업 실행 시 develop와 같은 Postgres 체크포인터를 연다."""
+    pool = ConnectionPool(os.environ["DATABASE_URL"], min_size=1, max_size=5, open=True,
+                          kwargs={"autocommit": True, "prepare_threshold": 0, "row_factory": dict_row})
+    atexit.register(pool.close)
+    checkpointer = PostgresSaver(pool)
+    checkpointer.setup()
+    with pool.connection() as conn:
+        for table in ("checkpoints", "checkpoint_blobs", "checkpoint_writes", "checkpoint_migrations"):
+            conn.execute(f"ALTER TABLE {table} ENABLE ROW LEVEL SECURITY")
+    return assemble(checkpointer)

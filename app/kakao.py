@@ -1,5 +1,6 @@
 """카카오 전용 입출력 서버. 실행: python -m uvicorn app.kakao:app --port 8001"""
 import logging
+import json
 import os
 import secrets
 import threading
@@ -12,6 +13,10 @@ from pydantic import BaseModel, Field
 
 from app import intake_store as store  # .env를 먼저 읽는다.
 from agents.lost_intake import button, handle_message, reply
+from app.intake_photos import PhotoError, attach_photo, download_photo, kakao_photo_url
+from app.routes.lost_reports import router as lost_reports_router
+from app.routes.search import router as search_router
+from app.intake_search import search_turn
 
 logger = logging.getLogger(__name__)
 
@@ -28,6 +33,7 @@ class UserRequest(BaseModel):
 
 class KakaoAction(BaseModel):
     clientExtra: dict | None = None
+    params: dict = Field(default_factory=dict)
 
 
 class SkillRequest(BaseModel):
@@ -88,12 +94,21 @@ def process_event(event_id):
     event = None
     try:
         event, state = store.begin(event_id)
-        turn = handle_message(state, event["message"], event["extra"])
+        photo_url = event["extra"].get("_photo_url")
+        if event["message"] == "습득물 검색":
+            turn = search_turn(state)
+        elif photo_url and state.get("stage") != "submitted":
+            with httpx.Client(timeout=15) as client:
+                photo = download_photo(client, photo_url)
+            turn = attach_photo(state, photo, handler=handle_message)
+        else:
+            turn = handle_message(state, event["message"], event["extra"])
         answer = store.complete(event, turn)
     except Exception as error:
         # 예외 문자열에는 API 주소/키 등이 들어갈 수 있어 종류만 기록한다.
         logger.warning("접수 요청 %s 처리 실패: %s", event_id, type(error).__name__)
-        answer = reply("처리 중 문제가 생겼습니다. 이전 입력은 유지됩니다. 같은 내용을 다시 보내주세요.")
+        answer = reply(str(error) if isinstance(error, PhotoError) else
+                       "처리 중 문제가 생겼습니다. 이전 입력은 유지됩니다. 같은 내용을 다시 보내주세요.")
         try:
             store.fail(event_id, answer)
         except Exception as db_error:
@@ -119,6 +134,8 @@ async def lifespan(app):
 
 
 app = FastAPI(title="분실물 접수", lifespan=lifespan, docs_url=None, redoc_url=None, openapi_url=None)
+app.include_router(lost_reports_router, dependencies=[Depends(check_skill_key)])
+app.include_router(search_router, dependencies=[Depends(check_skill_key)])
 
 
 @app.get("/")
@@ -137,11 +154,33 @@ def receive_message(payload: SkillRequest, background: BackgroundTasks):
     message = payload.userRequest.utterance.strip()
     callback_url = payload.userRequest.callbackUrl
     expected_bot = os.getenv("KAKAO_BOT_ID")
-    if expected_bot and bot_id != expected_bot:
+    # 관리자센터 봇테스트는 공식 규격상 봇 ID 끝에 !를 붙인다.
+    # 원래 ID를 저장 키로 유지해 테스트 대화와 운영 대화를 분리한다.
+    if expected_bot and bot_id not in (expected_bot, expected_bot + "!"):
         raise HTTPException(403, "등록된 봇이 아닙니다.")
     if not message:
         raise HTTPException(422, "메시지가 비어 있습니다.")
     validate_callback(callback_url)
+    # 예약 키는 clientExtra에서 신뢰하지 않는다. 인증된 스킬 요청의 사진만 처리한다.
+    extra = {"confirm_token": (payload.action.clientExtra or {}).get("confirm_token")}
+    photo_url = kakao_photo_url(message)
+    secure = payload.action.params.get("secureimage")
+    if secure:
+        try:
+            secure = json.loads(secure) if isinstance(secure, str) else secure
+            urls = secure["secureUrls"]
+            if isinstance(urls, str) and urls.startswith("List(") and urls.endswith(")"):
+                urls = urls[5:-1].split(", ")
+            if secure.get("privacyAgreement") != "Y" or not isinstance(urls, list) or len(urls) != 1:
+                raise ValueError()
+            photo_url = kakao_photo_url(urls[0])
+            if not photo_url:
+                raise ValueError()
+        except (ValueError, KeyError, TypeError, AttributeError):
+            return kakao_response(reply("사진은 한 번에 1장씩 보내주세요. 이미지 전송 동의도 확인해주세요."))
+    if photo_url:
+        extra["_photo_url"] = photo_url
+        message = "사진 첨부"
 
     # 이 명령은 AI를 호출하지 않고 이미 만들어진 답변을 바로 보여준다.
     if message == "결과 확인":
@@ -156,7 +195,7 @@ def receive_message(payload: SkillRequest, background: BackgroundTasks):
         return kakao_response(reply("접수 요청이 많습니다. 잠시 후 같은 내용을 다시 보내주세요."))
     try:
         result, event_id = store.enqueue(bot_id, user_id, message,
-                                         payload.action.clientExtra or {}, callback_url)
+                                         extra, callback_url)
     except Exception:
         app.state.slots.release()
         raise

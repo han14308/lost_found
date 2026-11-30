@@ -63,27 +63,27 @@ class SubwayTests(unittest.TestCase):
             return {"ok": True, "data": lookup_station(args["place"])}
         with patch("agents.lost_intake.call_tool", side_effect=call) as tool:
             state = {**new_state(), "message": "강남역에서 지갑 분실"}
-            state.update(extract_information(state, lambda *_: {"lost_place": "강남역 2번 출구"}))
-            self.assertEqual(state["fields"]["lost_place"], "강남역 2번 출구")
+            state.update(extract_information(state, lambda *_: {"place": "강남역 2번 출구"}))
+            self.assertEqual(state["fields"]["place"], "강남역 2번 출구")
             self.assertEqual(state["fields"]["location"]["stations"][0]["lines"], ["2호선", "신분당선"])
             state.update(extract_information(state, lambda *_: {"color": "검정", "location": {"fake": True}}))
             self.assertEqual(tool.call_count, 1)
-            state.update(extract_information(state, lambda *_: {"lost_place": "잠실역"}))
+            state.update(extract_information(state, lambda *_: {"place": "잠실역"}))
             self.assertEqual(state["fields"]["location"]["stations"][0]["station_name"], "잠실")
-            state.update(extract_information(state, lambda *_: {"lost_place": "집 앞"}))
+            state.update(extract_information(state, lambda *_: {"place": "집 앞"}))
             self.assertEqual(state["fields"]["location"]["stations"], [])
-            state.update(extract_information(state, lambda *_: {"lost_place": "확인 불가"}))
+            state.update(extract_information(state, lambda *_: {"place": "확인 불가"}))
             self.assertNotIn("location", state["fields"])
             self.assertEqual(tool.call_count, 3)
 
     def test_failure_keeps_report_and_location_is_not_llm_generated(self):
-        fields = {"item_name": "지갑", "lost_at": "어제", "lost_place": "강남역",
+        fields = {"item_name": "지갑", "lost_date": "2026-11-29", "place": "강남역",
                   "color": "검정", "public_features": "가죽", "private_features": "별 각인"}
         with patch("agents.lost_intake.call_tool", side_effect=TimeoutError):
             turn = handle_message({}, "전체 정보", extract=lambda *_: fields)
         self.assertEqual(turn.state["stage"], "confirming")
         report = LostReport.model_validate(turn.state["fields"])
-        self.assertEqual(report.lost_place, "강남역")
+        self.assertEqual(report.place, "강남역")
         self.assertEqual(report.location.status, "unavailable")
         self.assertIn("조회 불가", turn.answer["text"])
         self.assertNotIn("별 각인", turn.answer["text"])
