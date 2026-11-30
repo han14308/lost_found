@@ -57,3 +57,20 @@ async function fillCategories(mainSel, subSel) {
   fillSub();
   return data;                                     // { categories, checks, colors }
 }
+
+function noticeCard(n) {
+  const feats = Object.entries(n.features || {}).map(([k, v]) => `${esc(k)} ${esc(v)}`).join(" · ");
+  const placeholder = '<div class="img-ready">이미지 준비중입니다.</div>';
+  const photo = n.photo ? `<img class="photo" src="${esc(n.photo)}" alt="${esc(n.item_name)}"
+    onerror="this.outerHTML='<div class=img-ready>이미지 준비중입니다.</div>'">` : placeholder;
+  return `<div class="card">${photo}
+    <div class="card-tit">${esc(n.item_name)}</div>
+    <div class="kv" style="border:0;padding-bottom:0"><strong>색상</strong><span>${esc(n.color || "")}</span></div>
+    <div class="kv"><strong>분류</strong><span>${esc([n.category, n.sub_category].filter(Boolean).join(" > "))}</span></div>
+    <div class="kv" style="border:0;padding:8px 0 0"><strong>습득일자</strong><span>${esc(n.date)}</span></div>
+    <div class="kv"><strong>습득장소</strong><span>${esc(n.place)}</span></div>
+    <p class="hint">${feats}</p>
+    ${typeof n.similarity === "number" ? `<p class="hint">코사인 유사도 ${n.similarity.toFixed(3)}</p>`
+      : n.similarity === null ? '<p class="hint">유사도 계산 불가</p>' : ""}
+    <a class="more" href="/notice.html?id=${encodeURIComponent(n.notice_id)}" style="text-decoration:none">자세히 보기</a></div>`;
+}

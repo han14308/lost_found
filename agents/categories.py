@@ -3,6 +3,9 @@
 모델은 여기 있는 값 중에서 고르기만 하고, 공고 문장은 코드가 틀에 끼워 만든다.
 """
 
+import re
+import unicodedata
+
 # 대분류 → 소분류. 경찰민원24 습득물 검색 화면의 선택 목록 그대로
 CATEGORIES: dict[str, list[str]] = {
     "가방": ["여성용가방", "남성용가방", "기타가방"],
@@ -38,6 +41,41 @@ COLORS = [
     "올리브(녹갈)색", "다크바이올렛(진보라)색", "라임그린(어두운청록)색",
     "레드(빨강)색", "실버(은)색", "골드(금)색", "베이지(연한갈)색",   # 추정
 ]
+
+COLOR_ALIASES = {
+    "블랙(검정)색": ("검정", "검정색", "검은색", "흑색", "블랙", "black"),
+    "화이트(흰)색": ("흰색", "하얀색", "백색", "화이트", "white"),
+    "딥스카이블루(새파란하늘)색": ("하늘색", "스카이블루", "라이트블루", "light blue", "sky blue"),
+    "다크블루(어두운파랑)색": ("남색", "네이비", "곤색", "navy"),
+    "레드(빨강)색": ("빨강", "빨간색", "빨강색", "적색", "레드"),
+    "그레이(회)색": ("회색", "회색빛", "그레이"),
+    "블루(파랑)색": ("파랑", "파란색", "파랑색", "청색", "블루"),
+    "엘로우(노랑)색": ("노랑", "노란색", "노랑색", "황색", "옐로우"),
+    "그린(초록)색": ("초록", "초록색", "녹색", "그린"),
+    "브라운(갈)색": ("갈색", "브라운"),
+    "오렌지(선명한오렌지)색": ("주황", "주황색", "오렌지색"),
+    "핑크(연한핑크)색": ("분홍", "분홍색", "핑크"),
+    "바이올렛(보라)색": ("보라", "보라색", "퍼플"),
+    "실버(은)색": ("은색", "실버"),
+    "골드(금)색": ("금색", "골드"),
+    "베이지(연한갈)색": ("베이지", "베이지색"),
+}
+
+_COLOR_NAMES = {variant: label for label in COLORS for variant in (label, label.removesuffix("색"))}
+_COLOR_NAMES.update({alias: label for label, aliases in COLOR_ALIASES.items() for alias in aliases})
+_COLOR_PATTERN = re.compile(
+    r"(?<![a-z0-9])(?:" + "|".join(re.escape(v) for v in sorted(_COLOR_NAMES, key=len, reverse=True))
+    + r")(?![a-z0-9]|투스)", re.I,
+)
+
+
+def color_label(text: str | None) -> str | None:
+    """공식 표시값이나 명시적인 색상 표현에서 대표 색상 하나만 고른다."""
+    if not text:
+        return None
+    text = unicodedata.normalize("NFKC", text).strip().casefold()
+    labels = {_COLOR_NAMES[match.group()] for match in _COLOR_PATTERN.finditer(text)}
+    return next(iter(labels)) if len(labels) == 1 else None
 
 # 상세내용 문구. 실제 공고 174건 중 159건이 이 틀 그대로 (나머지 12건은 '서류' 대신 '신분증')
 NOTICE_TEMPLATE = ("{org}에서는 [{date}] [{item_name}({color})]을 습득/보관 하였습니다. "

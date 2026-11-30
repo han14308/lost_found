@@ -12,7 +12,7 @@ from langgraph.types import interrupt
 from pydantic import BaseModel, Field
 
 from agents.categories import (ALWAYS_PRIVATE, ALWAYS_VERIFY, CATEGORIES, COLORS, MODEL_CATEGORIES, NAME_EXAMPLES,
-                               handover_for, notice_text, template_for)
+                               handover_for, notice_text, template_for, color_label)
 from agents.state import handoff
 from mcp_server.client import call_tool, mask, mask_name
 from ocr.mask import mask_photo
@@ -197,7 +197,9 @@ def build_draft(report, item, features, level):
             draft["verify"][name] = mask(value)  # 자유 서술 안에 섞인 번호도 저장 전에 가림
         else:
             draft["private"].append(name)
-    name, color, org = mask(item["item_name"]), item.get("color") or COLORS[0], report.get("org") or "접수기관"
+    name = mask(item["item_name"])
+    color = color_label(item.get("color")) or color_label(features.get("색상")) or ""
+    org = report.get("org") or "접수기관"
     draft["notice"] = {"category": item["category"], "sub_category": item.get("sub_category", ""),
                        "item_name": name, "color": color, "date": report["date"], "place": report["place"],
                        "org": org, "tel": report.get("tel", ""), "features": draft["public"],
