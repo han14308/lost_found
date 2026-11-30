@@ -12,7 +12,6 @@ from psycopg.conninfo import conninfo_to_dict
 from psycopg.types.json import Jsonb
 
 from agents.lost_schema import LostReport
-from app.intake_photos import Photo, save_photo
 
 ROOT = Path(__file__).resolve().parents[1]
 load_dotenv(ROOT / ".env")
@@ -30,19 +29,6 @@ def connect():
 def initialize():
     with connect() as conn:
         create_tables(conn)
-
-
-def report_photo(bot_id, user_id, draft_id, photo_id):
-    """요청한 사용자의 확정 접수에 연결된 사진만 검색 서버로 전달한다."""
-    with connect() as conn:
-        row = conn.execute("""SELECT p.id,p.mime,p.data FROM intake_photos p
-            JOIN lost_reports r ON r.draft_id=p.draft_id
-                AND r.bot_id=p.bot_id AND r.user_id=p.user_id
-            WHERE p.bot_id=%s AND p.user_id=%s AND p.draft_id=%s AND p.id=%s
-                AND r.fields->>'photo'=p.id""", (bot_id, user_id, draft_id, photo_id)).fetchone()
-    if row is None:
-        raise ValueError("이 접수의 사진을 확인할 수 없습니다.")
-    return Photo(row["id"], bytes(row["data"]), row["mime"])
 
 
 def create_tables(conn):
@@ -65,6 +51,7 @@ def create_tables(conn):
     conn.execute("ALTER TABLE kakao_intake_sessions ENABLE ROW LEVEL SECURITY")
     conn.execute("ALTER TABLE kakao_intake_events ENABLE ROW LEVEL SECURITY")
     conn.execute("ALTER TABLE lost_reports ENABLE ROW LEVEL SECURITY")
+    # 이전 버전의 사진 기록과 마이그레이션 호환성을 위해 테이블만 보존한다. 신규 쓰기는 없다.
     conn.execute("""CREATE TABLE IF NOT EXISTS intake_photos (
         draft_id TEXT PRIMARY KEY, id TEXT UNIQUE NOT NULL, bot_id TEXT NOT NULL,
         user_id TEXT NOT NULL, mime TEXT NOT NULL, data BYTEA NOT NULL,
@@ -134,7 +121,6 @@ def complete(event, turn):
             number = conn.execute("SELECT id FROM lost_reports WHERE draft_id=%s", (state["draft_id"],)).fetchone()["id"]
             state["report_id"] = f"L-{number:06d}"
             answer["text"] = answer["text"].replace("{report_id}", state["report_id"])
-        save_photo(conn, turn, event["bot_id"], event["user_id"])
         conn.execute("""UPDATE kakao_intake_sessions SET state=%s, last_reply=%s, pending_event=NULL
             WHERE bot_id=%s AND user_id=%s AND pending_event=%s""",
             (Jsonb(state), Jsonb(answer), event["bot_id"], event["user_id"], event["event_id"]))

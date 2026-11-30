@@ -15,7 +15,7 @@
   <div class="txt-box">
     <p>물품명, 분실 날짜, 장소, 색상을 입력하면 프로젝트 내부에 접수됩니다.</p>
     <hr>
-    <span class="text-primary">※ 사진은 선택 항목입니다. 접수 내용과 사진은 이 화면에서 공개되지 않습니다.</span>
+    <span class="text-primary">※ 마지막으로 특이사항을 적어주세요. 없으면 비워두셔도 됩니다. 접수 내용은 이 화면에서 공개되지 않습니다.</span>
   </div>
 
   <form id="form" class="form-area">
@@ -25,7 +25,7 @@
       <label>분실일자<span class="req">*</span></label><input type="date" name="lost_date" required>
       <label>분실장소<span class="req">*</span></label><input class="full" name="place" maxlength="200" placeholder="예) 강남역 2번 출구" required>
       <label>색상<span class="req">*</span></label><select class="full" name="color" id="color" required><option value="">색상 선택</option></select>
-      <label>사진 (선택)</label><div class="full"><input type="file" name="photo" accept="image/jpeg,image/png,image/webp,image/gif"><div class="hint">JPG, PNG, WEBP, GIF · 1장 · 최대 10MB</div></div>
+      <label for="special_notes">특이사항 (선택)</label><div class="full"><textarea id="special_notes" name="special_notes" maxlength="400" rows="3" placeholder="마지막으로 특이사항이 있나요? 예: 모서리가 닳았어요, 파란 키링이 달려 있어요."></textarea><div class="hint">400자 이내 · 없으면 비워두세요.</div></div>
     </div>
     <div class="btn-wrap"><button type="reset" class="krds-btn">초기화</button><button class="krds-btn primary">신고하기</button></div>
     <div id="toast"></div>
@@ -46,8 +46,6 @@ $("form").onsubmit = async (e) => {
   e.preventDefault();
   const submit = e.target.querySelector('button.primary');
   const data = new FormData(e.target);
-  const photo = data.get('photo');
-  if (!photo || !photo.size) data.delete('photo');
   submit.disabled = true;
   $("toast").className = "toast";
   $("toast").textContent = "접수 중입니다…";
@@ -55,7 +53,7 @@ $("form").onsubmit = async (e) => {
     const response = await fetch('/api/lost-reports', { method: 'POST', body: data });
     const result = await response.json();
     if (!response.ok) throw new Error(typeof result.detail === 'string' ? result.detail : '입력한 날짜와 필수 항목을 확인해주세요.');
-    $("toast").textContent = `접수 완료! 접수번호: ${result.report_id}${result.has_photo ? ' · 사진 1장 첨부' : ''}`;
+    $("toast").textContent = `접수 완료! 접수번호: ${result.report_id}`;
     e.target.reset();
   } catch (error) {
     $("toast").className = "toast err";

@@ -4,7 +4,7 @@ from pathlib import Path
 from dotenv import load_dotenv
 from openai import APIError
 
-from agents.lost_intake import ask_missing, extract_information, new_state, validate_schema
+from agents.lost_intake import ask_missing, ask_notes, extract_information, new_state, validate_schema
 from agents.lost_schema import LostReport, format_location
 
 
@@ -25,8 +25,11 @@ def collect_report():
         state.update(changes)
         state.update(validate_schema(state))
         if not (state["missing_fields"] or state["invalid_fields"]):
-            return LostReport.model_validate(state["fields"])
-        state.update(ask_missing(state))
+            if state.get("notes_checked"):
+                return LostReport.model_validate(state["fields"])
+            state.update(ask_notes(state))
+        else:
+            state.update(ask_missing(state))
         prompt = state["answer"]["text"]
 
 

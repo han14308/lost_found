@@ -1,4 +1,4 @@
-"""확정된 접수의 필수 입력과 선택 사진을 기존 matching 검색 API로 전달한다."""
+"""확정된 접수의 필수 텍스트 입력을 기존 matching 검색 API로 전달한다."""
 import logging
 import os
 from uuid import uuid4
@@ -7,16 +7,14 @@ from pydantic import ValidationError
 
 from agents.lost_intake import Turn, button, reply
 from agents.lost_schema import LostReport, UNKNOWN_ANSWERS, normalize_legacy_fields
-from app.intake_store import report_photo
 
 logger = logging.getLogger(__name__)
 
 
-def search(item_name, lost_date, place, *, color, photo=None):
+def search(item_name, lost_date, place, *, color):
     url = os.getenv("MATCHING_API_URL", "http://127.0.0.1:8002").rstrip("/")
     data = {"item_name": item_name, "lost_date": lost_date.isoformat(), "place": place, "color": color}
-    files = {"photo": ("photo.jpg", photo.data, photo.mime)} if photo is not None else None
-    response = httpx.post(url + "/api/search", data=data, files=files,
+    response = httpx.post(url + "/api/search", data=data,
                           timeout=httpx.Timeout(180, connect=5), follow_redirects=False, trust_env=False)
     response.raise_for_status()
     return response.json()
@@ -90,8 +88,7 @@ def search_turn(state, *, bot_id, user_id, message="습득물 검색", extra=Non
     # 확정 신고의 원본은 보존하고, 추가 장소는 검색 조건으로만 저장한다.
     working = {**state, "search": {"place": place}} if cache.get("awaiting_place") else state
     try:
-        photo = report_photo(bot_id, user_id, state["draft_id"], fields.photo) if fields.photo else None
-        result = search(fields.item_name, fields.lost_date, place, color=fields.color, photo=photo)
+        result = search(fields.item_name, fields.lost_date, place, color=fields.color)
         notices = result["notices"]
         mode = result["mode"]
         if mode not in {"photo_fallback", "photo_filter", "photo_vector", "text"}:

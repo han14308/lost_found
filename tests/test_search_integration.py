@@ -28,7 +28,7 @@ class SearchContractTests(unittest.TestCase):
         state = {**new_state(), "stage": "submitted", "report_id": "L-000001", "fields": fields.copy()}
         with patch("app.intake_search.search", return_value={"mode":"text", "notices":[]}) as invoke:
             turn = search_turn(state, bot_id="test-bot", user_id="u")
-        invoke.assert_called_once_with("지갑", date(2026,11,29), "강남역", color="블랙(검정)색", photo=None)
+        invoke.assert_called_once_with("지갑", date(2026,11,29), "강남역", color="블랙(검정)색")
         self.assertEqual(turn.state["fields"], fields)
         self.assertFalse(turn.submit)
 
@@ -59,12 +59,12 @@ class SearchContractTests(unittest.TestCase):
     def test_search_failure_preserves_submitted_report_and_excludes_private_fields(self):
         state = {**new_state(), "stage": "submitted", "report_id": "L-000001",
                  "fields": {**FIELDS, "photo": "a" * 32, "private_features": "private detail"}}
-        with patch("app.intake_search.report_photo", return_value=None), patch("app.intake_search.search", side_effect=RuntimeError) as invoke:
+        with patch("app.intake_search.search", side_effect=RuntimeError) as invoke:
             turn = search_turn(state, bot_id="test-bot", user_id="u")
         self.assertEqual(turn.state, state)
         self.assertFalse(turn.submit)
         self.assertIn("접수는 저장", turn.answer["text"])
-        self.assertEqual(invoke.call_args.kwargs, {"color": FIELDS["color"], "photo": None})
+        self.assertEqual(invoke.call_args.kwargs, {"color": FIELDS["color"]})
         self.assertNotIn("private detail", str(invoke.call_args))
 
 
@@ -115,25 +115,6 @@ class SearchDatabaseTests(unittest.TestCase):
             conn.execute("INSERT INTO lost_reports (draft_id,bot_id,user_id,fields) VALUES (%s,%s,%s,%s)",
                          (state["draft_id"],bot_id,user_id,Jsonb(state["fields"])))
 
-    def test_photo_query_checks_owner_draft_and_confirmed_reference(self):
-        state = {**new_state(), "fields": {**FIELDS, "photo": uuid4().hex}}
-        self.save_report_photo(state, "telegram:test", "42")
-        args = ["telegram:test", "42", state["draft_id"], state["fields"]["photo"]]
-        self.assertEqual(intake_store.report_photo(*args).data, b"validated-photo")
-        for index in range(4):
-            wrong = list(args)
-            wrong[index] = "another-user-or-photo"
-            with self.assertRaises(ValueError):
-                intake_store.report_photo(*wrong)
-        with intake_store.connect() as conn:
-            conn.execute("UPDATE lost_reports SET fields=%s", (Jsonb({**FIELDS, "photo": "b"*32}),))
-        with self.assertRaises(ValueError):
-            intake_store.report_photo(*args)
-        with intake_store.connect() as conn:
-            conn.execute("DELETE FROM lost_reports")
-        with self.assertRaises(ValueError):
-            intake_store.report_photo(*args)
-
     def test_sql_matching_filters_order_and_private_data(self):
         self.seed()
         result = search.search("지갑", date(2026,11,29), "강남역", color=FIELDS["color"])
@@ -153,7 +134,7 @@ class SearchDatabaseTests(unittest.TestCase):
         update = {"update_id":1,"message":{"from":{"id":42},"chat":{"id":42,"type":"private"},"text":"습득물 검색"}}
         telegram.process_update(api,"telegram:test",update)
         self.assertIn("F-0002", api.send.call_args.args[1]["text"])
-        self.assertEqual(self.search_api.call_args.kwargs["photo"].data, b"validated-photo")
+        self.assertNotIn("photo", self.search_api.call_args.kwargs)
         saved = telegram_store.session("telegram:test", "42")["state"]
         self.assertEqual(saved["fields"], state["fields"])
         self.assertEqual(saved["search"]["notices"][0]["notice_id"], "F-0002")
@@ -171,7 +152,7 @@ class SearchDatabaseTests(unittest.TestCase):
         with TestClient(app) as client:
             client.post("/kakao/skill",json=payload,headers={"X-Skill-Key":"test-secret"})
             self.assertIn("F-0002",intake_store.latest_reply("test-bot","u")["last_reply"]["text"])
-            self.assertEqual(self.search_api.call_args.kwargs["photo"].data, b"validated-photo")
+            self.assertNotIn("photo", self.search_api.call_args.kwargs)
             with patch("app.intake_search.search",side_effect=RuntimeError):
                 client.post("/kakao/skill",json=payload,headers={"X-Skill-Key":"test-secret"})
             self.assertIn("접수는 저장",intake_store.latest_reply("test-bot","u")["last_reply"]["text"])

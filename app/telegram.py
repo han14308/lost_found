@@ -9,15 +9,14 @@ import httpx
 
 from app import telegram_store as store  # 공통 저장소가 .env를 먼저 읽는다.
 from agents.lost_intake import button, handle_message, reply
-from app.intake_photos import PhotoError, attach_photo, download_photo, MAX_PHOTO
 from app.intake_search import is_search_message, search_turn
 
 logger = logging.getLogger(__name__)
 COMMANDS = {"/start": "분실물 접수", "/new": "새 접수", "/cancel": "접수 취소",
             "/status": "결과 확인", "/help": "도움말"}
 BUTTONS = {"start": "분실물 접수", "new": "새 접수", "cancel": "접수 취소",
-           "edit": "수정하기", "status": "결과 확인", "search": "습득물 검색", "search_cancel": "검색 취소"}
-HELP = "물품명, 분실 날짜, 장소, 색상을 알려주세요. 사진은 접수 전에 1장 첨부할 수 있습니다(10MB 이하). 다시 보내면 교체됩니다.\n/start 접수 시작·이어하기\n/new 새 접수\n/cancel 작성 취소\n/status 마지막 결과\n접수 확정은 요약 아래 ‘접수하기’ 버튼을 눌러주세요."
+           "edit": "수정하기", "status": "결과 확인", "search": "습득물 검색", "search_cancel": "검색 취소", "no_notes": "특이사항 없음"}
+HELP = "물품명, 분실 날짜, 장소, 색상을 알려주세요. 필수 정보를 입력한 뒤 마지막에 특이사항을 확인합니다. 사진 대신 특징을 글로 적어주세요.\n/start 접수 시작·이어하기\n/new 새 접수\n/cancel 작성 취소\n/status 마지막 결과\n접수 확정은 요약 아래 ‘접수하기’ 버튼을 눌러주세요."
 WELCOME = "분실물 접수봇입니다. 보내주신 분실 상황에서 필요한 정보를 정리하고, 부족한 내용만 추가로 확인하겠습니다."
 
 
@@ -32,16 +31,6 @@ class TelegramError(Exception):
 class TelegramAPI:
     def __init__(self, token):
         self.client = httpx.Client(base_url=f"https://api.telegram.org/bot{token}/", timeout=40)
-        self.file_base = f"https://api.telegram.org/file/bot{token}/"
-
-    def photo(self, file_id):
-        info = self.call("getFile", file_id=file_id)
-        if info.get("file_size", 0) > MAX_PHOTO:
-            raise PhotoError("사진은 10MB 이하로 보내주세요.")
-        path = info.get("file_path", "")
-        if not re.fullmatch(r"[A-Za-z0-9_/-]+\.[A-Za-z0-9]+", path) or path.startswith("/") or ".." in path:
-            raise PhotoError("사진 경로를 확인하지 못했습니다. 다시 보내주세요.")
-        return download_photo(self.client, self.file_base + path)
 
     def close(self):
         self.client.close()
@@ -128,20 +117,10 @@ def process_update(api, bot_id, update):
         saved = store.session(bot_id, user_id) or {}
         message = incoming["message"]
         turn = None
-        if incoming["photo_id"] and len(message) <= 2000:
-            try:
-                state = saved.get("state") or {}
-                if state.get("stage") == "submitted":
-                    turn = handle_message(state, "분실물 접수", {})
-                else:
-                    turn = attach_photo(state, api.photo(incoming["photo_id"]), message, handler=handle_message)
-                answer = turn.answer
-            except Exception as error:
-                logger.warning("사진 접수 실패: %s", type(error).__name__)
-                answer = reply(str(error) if isinstance(error, PhotoError) else
-                               "사진 처리에 실패했습니다. 이전 입력은 유지됩니다. 다시 보내주세요.")
+        if incoming["photo_id"]:
+            answer = reply("사진 접수는 지원하지 않습니다. 물품 정보를 글로 보내주세요. 특이사항은 마지막에 질문합니다.")
         elif not message:
-            answer = reply("텍스트 또는 사진으로 보내주세요. 사진은 10MB 이하의 JPG, PNG, WEBP, GIF를 지원합니다.")
+            answer = reply("텍스트로 보내주세요. 물품명, 분실 날짜, 장소, 색상을 입력한 뒤 마지막에 특이사항을 확인합니다.")
         elif len(message) > 2000:
             answer = reply("한 번에 2,000자 이내로 보내주세요. 이전 입력은 유지됩니다.")
         elif is_search_message(saved.get("state"), message):

@@ -6,7 +6,6 @@ from psycopg.types.json import Jsonb
 
 from agents.lost_schema import LostReport
 from app import intake_store as common
-from app.intake_photos import save_photo
 
 
 def initialize():
@@ -73,7 +72,6 @@ def save(bot_id, update_id, user_id, answer, turn=None):
                 number = conn.execute("SELECT id FROM lost_reports WHERE draft_id=%s", (state["draft_id"],)).fetchone()["id"]
                 state["report_id"] = f"L-{number:06d}"
                 answer = {**answer, "text": answer["text"].replace("{report_id}", state["report_id"])}
-            save_photo(conn, turn, bot_id, user_id)
             conn.execute("""INSERT INTO telegram_intake_sessions (bot_id,user_id,state,last_reply) VALUES (%s,%s,%s,%s)
                 ON CONFLICT (bot_id,user_id) DO UPDATE SET state=EXCLUDED.state,last_reply=EXCLUDED.last_reply""",
                 (bot_id, user_id, Jsonb(state), Jsonb(answer)))

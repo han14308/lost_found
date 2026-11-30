@@ -43,6 +43,8 @@ class IntakeImprovementTests(unittest.TestCase):
         self.assertIsNone(turn.state["confirm_token"])
         self.assertFalse(turn.submit)
         corrected = handle_message(turn.state, "오늘", extract=lambda *_: {"lost_date": today.isoformat()})
+        self.assertEqual(corrected.state["asked_field"], "special_notes")
+        corrected = handle_message(corrected.state, "없음")
         self.assertEqual(corrected.state["stage"], "confirming")
         self.assertEqual(corrected.state["fields"]["place"], FIELDS["place"])
         done = handle_message(corrected.state, "접수하기", {"confirm_token": corrected.state["confirm_token"]})
