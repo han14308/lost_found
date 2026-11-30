@@ -17,9 +17,13 @@ uv pip install -r requirements.txt       # 처음 한 번
 - 브라우저에서 http://127.0.0.1:8000 (MCP 서버 8801은 웹 서버가 같이 켜고 끕니다)
 - 프로젝트 루트의 `.env` 또는 상위 폴더 `.env`에 `OPENAI_API_KEY` 필요. 모델은 `MCP_LAB_MODEL` (기본 `gpt-6-luna`)
 - 규칙 테스트(모델 없이): `.venv/bin/python -m tests.test_rules`
-- 등록한 데이터는 `data/`에 계속 쌓입니다 (서버를 다시 켜도 유지, git에는 안 올림)
-  - `data/jobs.json`: 등록 입력·사진 판독·초안·담당자 결정 이력 (개선용 데이터셋)
-  - `data/notices.json`: 게시된 공고 · `data/checkpoints.sqlite`: 그래프 중간 상태(SqliteSaver) · `uploads/`: 사진
+- `.env`에 `DATABASE_URL` 필요: Supabase 대시보드 Connect → Direct → Method **Session pooler** 주소 (Direct connection 주소는 IPv6 전용이라 안 됨)
+- 등록한 데이터는 계속 쌓입니다 (서버를 다시 켜도 유지)
+  - Supabase `jobs` 테이블: 등록 입력·사진 판독·초안·담당자 결정 이력 (개선용 데이터셋). 같은 `DATABASE_URL`을 쓰는 팀원과 공유
+  - Supabase `notices` 테이블: 게시된 공고(항목별 칸)와 본인확인용 특징. `notices_json`은 칸으로 나누기 전 기록
+  - Supabase `checkpoints` 등 4개 테이블: 그래프 중간 상태(PostgresSaver). 팀원이 등록한 승인 대기 건도 이어서 승인 가능
+  - 내 컴퓨터에만: `uploads/` 사진 (git에는 안 올림)
+  - `data/jobs.json`, `data/notices.json`, `data/checkpoints.sqlite`는 Postgres로 옮기기 전 기록 (지금은 안 씀)
 
 ## 화면
 
