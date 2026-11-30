@@ -20,6 +20,8 @@ uv pip install -r requirements.txt       # 처음 한 번
 - 프로젝트 루트의 `.env` 또는 상위 폴더 `.env`에 `OPENAI_API_KEY` 필요. 모델은 `MCP_LAB_MODEL` (기본 `gpt-6-luna`)
 - `.env`에 `DATABASE_URL`도 설정합니다. 팀 Supabase Direct / Session pooler 또는 로컬 Compose PostgreSQL을 사용합니다.
 - 규칙 테스트(모델 없이): `.venv/bin/python -m tests.test_rules`
+- 정답셋 평가(대분류·소분류·색상): `.venv/bin/python -m eval.run_eval [--limit 5] [--golden 경로]`, 다시 채점만: `--score data/eval/runs/<파일>.jsonl`
+- 평가 결과 검토·직접 채점: 서버를 켜고 http://127.0.0.1:8000/eval.html (정답 수정, 맞음/틀림 → `<파일>.review.json`, 점수에 반영)
 - `.env`에 `DATABASE_URL` 필요: Supabase 대시보드 Connect → Direct → Method **Session pooler** 주소 (Direct connection 주소는 IPv6 전용이라 안 됨)
 - 등록한 데이터는 계속 쌓입니다 (서버를 다시 켜도 유지)
   - Supabase `jobs` 테이블: 등록 입력·사진 판독·초안·담당자 결정 이력 (개선용 데이터셋). 같은 `DATABASE_URL`을 쓰는 팀원과 공유

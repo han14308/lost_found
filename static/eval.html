@@ -1,0 +1,130 @@
+<!doctype html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>정답셋 평가 검토 | 경찰민원24 (제안 시안)</title>
+<link rel="stylesheet" href="/style.css">
+<style>
+  .ev-top { display:flex; gap:12px; align-items:center; flex-wrap:wrap; margin-bottom:16px; }
+  .ev-top select { min-width:220px; }
+  .ev-sum { display:flex; gap:12px; flex-wrap:wrap; margin-bottom:24px; }
+  .ev-sum div { border:1px solid var(--line); border-radius:8px; padding:12px 18px; min-width:150px; }
+  .ev-sum b { display:block; font-size:28px; color:var(--primary); }
+  .ev-sum span { font-size:14px; color:var(--sub); }
+  .ev-tbl td { vertical-align:top; }
+  .ev-tbl img { width:120px; height:120px; object-fit:cover; border-radius:6px; border:1px solid var(--line); }
+  .ev-f { display:grid; grid-template-columns:52px 1fr; gap:4px 8px; align-items:center; margin-bottom:10px; font-size:14px; }
+  .ev-f select { font-size:14px; padding:4px 6px; }
+  .ev-f .pred { padding:4px 0; }
+  .ok { color:#16794c; font-weight:700; } .ng { color:#d63d4a; font-weight:700; }
+  .ev-cat td, .ev-cat th { padding:6px 10px; font-size:14px; }
+  .changed { background:#fff6dc; }
+</style>
+</head>
+<body>
+<main class="inner">
+  <div class="page-title-wrap" style="margin-top:32px"><h1 class="h-tit">정답셋 평가 검토<span class="tag-proposal">내부</span></h1></div>
+
+  <div class="txt-box">
+    <p>에이전트가 사진만 보고 고른 <b>대분류 · 소분류 · 색상</b>을 정답과 비교합니다. 정답이 틀렸으면 정답을 고치고, 자동 비교와 다르게 보면 <b>맞음 / 틀림</b>을 직접 고르세요. 바꾸는 즉시 저장되고 점수에 반영됩니다.</p>
+    <hr>
+    <span class="text-primary">※ 결과는 <code>eval.run_eval</code>로 만든 파일(data/eval/runs)이고, 검토는 그 옆 <code>.review.json</code>에 저장됩니다. 사진은 이 컴퓨터의 data/eval/golden/images에서 보여 줍니다.</span>
+  </div>
+
+  <div class="ev-top">
+    <label>결과 파일</label><select id="run"></select>
+    <label><input type="checkbox" id="only-wrong"> 틀린 것만</label>
+    <label><input type="checkbox" id="only-reviewed"> 검토한 것만</label>
+  </div>
+  <div class="ev-sum" id="sum"></div>
+  <details style="margin-bottom:24px"><summary>대분류별 점수</summary><table class="tbl ev-cat" id="bycat"></table></details>
+
+  <table class="tbl ev-tbl">
+    <thead><tr><th style="width:140px">사진</th><th>대분류</th><th>소분류</th><th>색상</th><th style="width:200px">메모</th></tr></thead>
+    <tbody id="rows"><tr><td colspan="5" class="empty">결과 파일이 없습니다. 먼저 <code>.venv/bin/python -m eval.run_eval</code>을 돌리세요.</td></tr></tbody>
+  </table>
+</main>
+<script src="/common.js"></script>
+<script>
+const FIELDS = [["category", "대분류"], ["sub_category", "소분류"], ["color", "색상"]];
+let CATS = {}, COLORS = [], DATA = null;
+
+const opts = (list, v) => list.map((x) => `<option ${x === v ? "selected" : ""}>${esc(x)}</option>`).join("");
+const pct = (a, n) => (n ? (a / n * 100).toFixed(1) : "0.0") + "%";
+
+function showSummary(s) {
+  $("sum").innerHTML = FIELDS.map(([f, t]) => `<div><span>${t}</span><b>${pct(s.total[f], s.n)}</b><span>${s.total[f]} / ${s.n}</span></div>`).join("")
+    + `<div><span>검토 반영</span><b>${s.reviewed}</b><span>실패 ${s.errors}건</span></div>`;
+  $("bycat").innerHTML = "<tr><th>정답 대분류</th><th>건수</th><th>대분류</th><th>소분류</th><th>색상</th></tr>"
+    + Object.entries(s.by_category).map(([c, v]) => `<tr><td>${esc(c)}</td><td>${v.n}</td>`
+      + FIELDS.map(([f]) => `<td>${v[f]} (${pct(v[f], v.n)})</td>`).join("") + "</tr>").join("");
+}
+
+function cell(r, f) {
+  const g = r.gold_fixed[f], j = r.review.judge?.[f];
+  const goldSel = f === "category" ? opts(Object.keys(CATS), g)
+    : f === "sub_category" ? opts(["", ...(CATS[r.gold_fixed.category] || [])], g) : opts(COLORS, g);
+  const changed = r.review.gold?.[f] !== undefined && r.review.gold[f] !== r.gold[f];
+  return `<td><div class="ev-f">
+    <span>정답</span><select data-k="gold" data-f="${f}" class="${changed ? "changed" : ""}" title="원래 정답: ${esc(r.gold[f])}">${goldSel}</select>
+    <span>예측</span><span class="pred">${esc(r.pred[f] || "(없음)")}</span>
+    <span>판정</span><select data-k="judge" data-f="${f}">
+      <option value="" ${j === undefined ? "selected" : ""}>자동</option>
+      <option value="1" ${j === true ? "selected" : ""}>맞음</option>
+      <option value="0" ${j === false ? "selected" : ""}>틀림</option></select>
+  </div><span class="${r.verdict[f] ? "ok" : "ng"}">${r.verdict[f] ? "○ 맞음" : "✕ 틀림"}</span></td>`;
+}
+
+function render() {
+  const wrong = $("only-wrong").checked, reviewed = $("only-reviewed").checked;
+  const rows = DATA.rows.filter((r) => (!wrong || FIELDS.some(([f]) => !r.verdict[f])) && (!reviewed || Object.keys(r.review).length));
+  $("rows").innerHTML = rows.map((r) => `<tr data-img="${esc(r.image_name)}">
+    <td><a href="/api/eval/image/${encodeURIComponent(r.image_name)}" target="_blank"><img src="/api/eval/image/${encodeURIComponent(r.image_name)}" alt="${esc(r.image_name)}" loading="lazy"></a>
+      <div>${esc(r.image_name)}${r.tries ? ` · 재추출 ${r.tries}` : ""}</div>${r.error ? `<div class="ng">${esc(r.error)}</div>` : ""}</td>
+    ${FIELDS.map(([f]) => cell(r, f)).join("")}
+    <td><textarea data-k="note" rows="4" style="width:100%" placeholder="왜 이렇게 판정했는지">${esc(r.review.note || "")}</textarea></td>
+  </tr>`).join("") || `<tr><td colspan="5" class="empty">해당하는 사진이 없습니다.</td></tr>`;
+}
+
+async function save(tr) {
+  const r = DATA.rows.find((x) => x.image_name === tr.dataset.img);
+  const gold = {}, judge = {};
+  tr.querySelectorAll("select[data-k=gold]").forEach((s) => { if (s.value !== r.gold[s.dataset.f]) gold[s.dataset.f] = s.value; });
+  tr.querySelectorAll("select[data-k=judge]").forEach((s) => { if (s.value !== "") judge[s.dataset.f] = s.value === "1"; });
+  const note = tr.querySelector("[data-k=note]").value;
+  const res = await fetch(`/api/eval/runs/${encodeURIComponent($("run").value)}/${encodeURIComponent(r.image_name)}`,
+    { method: "PUT", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ gold, judge, note }) });
+  if (!res.ok) return alert((await res.json()).detail);
+  const out = await res.json();
+  Object.assign(r, { gold_fixed: out.gold_fixed, verdict: out.verdict, review: (Object.keys(gold).length || Object.keys(judge).length || note.trim()) ? { gold, judge, note } : {} });
+  showSummary(out.summary);
+  render();                                        // 판정 표시를 새로 그림
+}
+
+async function loadRun() {
+  if (!$("run").value) return;
+  DATA = await (await fetch(`/api/eval/runs/${encodeURIComponent($("run").value)}`)).json();
+  showSummary(DATA.summary);
+  render();
+}
+
+$("rows").addEventListener("change", (e) => {
+  const tr = e.target.closest("tr");
+  if (e.target.dataset.f === "category" && e.target.dataset.k === "gold") {   // 대분류를 고치면 소분류는 비움 → 다시 고르게
+    tr.querySelector("select[data-k=gold][data-f=sub_category]").value = "";
+  }
+  save(tr);
+});
+$("only-wrong").onchange = $("only-reviewed").onchange = render;
+$("run").onchange = loadRun;
+
+(async () => {
+  ({ categories: CATS, colors: COLORS } = await (await fetch("/api/categories")).json());
+  const runs = await (await fetch("/api/eval/runs")).json();
+  $("run").innerHTML = runs.map((n) => `<option>${esc(n)}</option>`).join("");
+  loadRun();
+})();
+</script>
+</body>
+</html>

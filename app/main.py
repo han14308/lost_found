@@ -8,7 +8,7 @@ import httpx
 from fastapi import FastAPI
 from fastapi.staticfiles import StaticFiles
 
-from app.routes import drafts, notices, lost_reports, search
+from app.routes import drafts, eval as eval_routes, notices, lost_reports, search
 from app import intake_store
 from mcp_server.client import MCP_URL
 
@@ -46,4 +46,5 @@ app.include_router(drafts.router)
 app.include_router(notices.router)
 app.include_router(lost_reports.router)
 app.include_router(search.router)
+app.include_router(eval_routes.router)               # 정답셋 평가 검토 (eval.html)
 app.mount("/", StaticFiles(directory="static", html=True))   # 화면: index.html, lost.html, lost_new.html (API 뒤에 둠)
