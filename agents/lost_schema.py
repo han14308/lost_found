@@ -1,6 +1,7 @@
 """접수 스키마. 필수 여부·형식·추가 질문을 여기에서 함께 정의한다."""
 from copy import deepcopy
-from datetime import date
+from datetime import date, datetime
+from zoneinfo import ZoneInfo
 from typing import Literal
 
 from pydantic import BaseModel, ConfigDict, Field, ValidationInfo, create_model, field_validator
@@ -60,6 +61,13 @@ class LostReport(BaseModel):
         json_schema_extra={"derived": True})
     photo: str | None = Field(default=None, pattern=r"^[0-9a-f]{32}$", title="사진",
         description="서버에 저장한 사진 ID", json_schema_extra={"derived": True})
+
+    @field_validator("lost_date")
+    @classmethod
+    def past_or_today(cls, value):
+        if value > datetime.now(ZoneInfo("Asia/Seoul")).date():
+            raise ValueError("분실 날짜는 오늘(한국 시간)보다 미래일 수 없습니다.")
+        return value
 
     @field_validator("item_name")
     @classmethod

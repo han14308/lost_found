@@ -55,7 +55,8 @@ class MatchingAPITests(unittest.TestCase):
         self.assertIs(invoke.call_args.kwargs["photo"], PHOTO)
         self.assertNotIn("비공개 문구", str(invoke.call_args))
         self.assertIn("사진을 판독하지 못해", turn.answer["text"])
-        self.assertEqual(turn.state, state)
+        self.assertEqual(turn.state["fields"], state["fields"])
+        self.assertEqual(turn.state["draft_id"], state["draft_id"])
         self.assertFalse(turn.submit)
 
     def test_missing_or_foreign_photo_does_not_send_search_request(self):

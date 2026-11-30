@@ -1,5 +1,6 @@
 """Telegram API는 가짜 응답, DB는 임시 스키마로 검증한다."""
 import os
+import asyncio
 import unittest
 from unittest.mock import Mock, patch
 from uuid import uuid4
@@ -148,20 +149,25 @@ class TelegramDatabaseTests(unittest.TestCase):
         self.assertEqual(store.session(self.bot, "42")["state"]["asked_field"], "item_name")
 
     def test_send_failure_retries_saved_answer_without_reprocessing(self):
-        self.api.call.return_value = [update(20, "전체 정보")]
-        self.api.send.side_effect = httpx.ConnectError("synthetic")
-        with self.assertRaises(httpx.ConnectError):
-            telegram.poll_once(self.api, self.bot)
-        self.assertEqual(store.offset(self.bot), 0)
-        self.api.send.side_effect = None
-        telegram.poll_once(self.api, self.bot)
+        self.api.send.side_effect = [httpx.ConnectError("synthetic"), None]
+        async def exercise():
+            poller = telegram.AsyncPoller(self.api, self.bot)
+            poller.submit([update(20, "전체 정보")])
+            await asyncio.wait_for(asyncio.gather(*poller.tasks.values()), timeout=10)
+            await poller.acknowledge()
+        asyncio.run(exercise())
         self.assertEqual(self.handle.call_count, 1)
         self.assertEqual(store.offset(self.bot), 21)
 
     def test_blocked_user_does_not_block_other_updates(self):
         self.api.call.return_value = [update(30, "/help"), update(31, "/help", user=99)]
         self.api.send.side_effect = [telegram.TelegramError(403), None]
-        telegram.poll_once(self.api, self.bot)
+        async def exercise():
+            poller = telegram.AsyncPoller(self.api, self.bot)
+            await poller.poll_once()
+            await asyncio.gather(*poller.tasks.values())
+            await poller.acknowledge()
+        asyncio.run(exercise())
         self.assertEqual(store.offset(self.bot), 32)
         self.assertEqual(self.api.send.call_count, 2)
 

@@ -1,22 +1,22 @@
 """터널 없이 실행하는 텔레그램 DM 접수봇: python -m app.telegram"""
 import argparse
+import asyncio
 import logging
 import os
 import re
-import time
 
 import httpx
 
 from app import telegram_store as store  # 공통 저장소가 .env를 먼저 읽는다.
 from agents.lost_intake import button, handle_message, reply
 from app.intake_photos import PhotoError, attach_photo, download_photo, MAX_PHOTO
-from app.intake_search import search_turn
+from app.intake_search import is_search_message, search_turn
 
 logger = logging.getLogger(__name__)
 COMMANDS = {"/start": "분실물 접수", "/new": "새 접수", "/cancel": "접수 취소",
             "/status": "결과 확인", "/help": "도움말"}
 BUTTONS = {"start": "분실물 접수", "new": "새 접수", "cancel": "접수 취소",
-           "edit": "수정하기", "status": "결과 확인", "search": "습득물 검색"}
+           "edit": "수정하기", "status": "결과 확인", "search": "습득물 검색", "search_cancel": "검색 취소"}
 HELP = "물품명, 분실 날짜, 장소, 색상을 알려주세요. 사진은 접수 전에 1장 첨부할 수 있습니다(10MB 이하). 다시 보내면 교체됩니다.\n/start 접수 시작·이어하기\n/new 새 접수\n/cancel 작성 취소\n/status 마지막 결과\n접수 확정은 요약 아래 ‘접수하기’ 버튼을 눌러주세요."
 WELCOME = "분실물 접수봇입니다. 보내주신 분실 상황에서 필요한 정보를 정리하고, 부족한 내용만 추가로 확인하겠습니다."
 
@@ -66,6 +66,8 @@ class TelegramAPI:
         for item in answer.get("buttons", []):
             if item["label"] == "접수하기":
                 data = "confirm:" + item["extra"]["confirm_token"]
+            elif item["label"] in {"다음 결과", "이전 결과"}:
+                data = f"page:{item['extra']['search_id']}:{item['extra']['page']}"
             else:
                 data = next(key for key, label in BUTTONS.items() if label == item["label"])
             keyboard.append([{"text": item["label"], "callback_data": data}])
@@ -90,6 +92,9 @@ def parse_update(update):
         data = callback.get("data", "")
         if re.fullmatch(r"confirm:[0-9a-f]{32}", data):
             text, extra = "접수하기", {"confirm_token": data.split(":", 1)[1]}
+        elif re.fullmatch(r"page:[0-9a-f]{32}:[0-9]{1,8}", data):
+            _, search_id, page = data.split(":")
+            text, extra = "다음 결과", {"search_id": search_id, "page": int(page)}
         else:
             text = BUTTONS.get(data)
             if text is None:
@@ -139,8 +144,9 @@ def process_update(api, bot_id, update):
             answer = reply("텍스트 또는 사진으로 보내주세요. 사진은 10MB 이하의 JPG, PNG, WEBP, GIF를 지원합니다.")
         elif len(message) > 2000:
             answer = reply("한 번에 2,000자 이내로 보내주세요. 이전 입력은 유지됩니다.")
-        elif message == "습득물 검색":
-            turn = search_turn(saved.get("state") or {}, bot_id=bot_id, user_id=user_id)
+        elif is_search_message(saved.get("state"), message):
+            turn = search_turn(saved.get("state") or {}, bot_id=bot_id, user_id=user_id,
+                               message=message, extra=incoming["extra"])
             answer = turn.answer
         elif message == "도움말":
             answer = reply(HELP, button("분실물 접수"))
@@ -167,18 +173,89 @@ def process_update(api, bot_id, update):
     api.send(incoming["chat_id"], answer)
 
 
-def poll_once(api, bot_id):
-    updates = api.call("getUpdates", offset=store.offset(bot_id), timeout=25,
-                       allowed_updates=["message", "callback_query"])
-    for update in updates:
+class AsyncPoller:
+    """사용자별 순서를 지키고 다른 사용자의 DB/HTTP 작업은 병렬 실행한다.
+
+    동기 DB/HTTP 클라이언트는 스레드로 넘긴다. Telegram에는 완료된 연속 구간만
+    확인하므로 프로세스가 종료돼도 미완료 update는 다시 받을 수 있다.
+    """
+    def __init__(self, api, bot_id):
+        self.api, self.bot_id = api, bot_id
+        self.tasks = {}
+        self.tails = {}
+        self.slots = asyncio.Semaphore(20)
+
+    async def process(self, update, previous):
+        if previous:
+            await previous
+        while True:
+            try:
+                async with self.slots:
+                    await asyncio.to_thread(process_update, self.api, self.bot_id, update)
+                return
+            except TelegramError as error:
+                if error.code == 403:
+                    logger.info("차단된 채팅의 응답을 건너뜁니다.")
+                    return
+                if error.code in {401, 404, 409}:
+                    raise
+                delay = min(max(error.retry_after, 1), 60)
+                logger.warning("텔레그램 통신 재시도: %s", error.code)
+            except Exception as error:
+                delay = 3
+                logger.warning("처리 재시도: %s", type(error).__name__)
+            await asyncio.sleep(delay)
+
+    def submit(self, updates):
+        for update in sorted(updates, key=lambda item: item["update_id"]):
+            number = update["update_id"]
+            if number in self.tasks:
+                continue
+            incoming = parse_update(update)
+            user = incoming["user_id"] if incoming else None
+            task = asyncio.create_task(self.process(update, self.tails.get(user)))
+            self.tasks[number] = task
+            self.tails[user] = task
+
+    async def acknowledge(self):
+        completed = []
+        for number, task in sorted(self.tasks.items()):
+            if not task.done():
+                break
+            task.result()
+            completed.append(number)
+        if completed:
+            await asyncio.to_thread(store.advance, self.bot_id, completed[-1] + 1)
+            for number in completed:
+                del self.tasks[number]
+            self.tails = {user: task for user, task in self.tails.items() if not task.done()}
+
+    async def poll_once(self):
+        await self.acknowledge()
+        offset = await asyncio.to_thread(store.offset, self.bot_id)
+        updates = await asyncio.to_thread(self.api.call, "getUpdates", offset=offset,
+            timeout=1 if self.tasks else 25, limit=100, allowed_updates=["message", "callback_query"])
+        self.submit(updates)
+        pending = [task for task in self.tasks.values() if not task.done()]
+        if pending:
+            # 미확인 update의 재전송으로 폴링이 과도하게 반복되지 않게 한다.
+            await asyncio.wait(pending, timeout=1, return_when=asyncio.FIRST_COMPLETED)
+        await self.acknowledge()
+
+
+async def poll_forever(api, bot_id):
+    poller = AsyncPoller(api, bot_id)
+    while True:
         try:
-            process_update(api, bot_id, update)
+            await poller.poll_once()
         except TelegramError as error:
-            if error.code != 403:
+            if error.code in {401, 404, 409}:
                 raise
-            # 사용자가 봇을 차단했더라도 다른 사용자의 대화는 계속 처리한다.
-            logger.info("차단된 채팅의 응답을 건너뜁니다.")
-        store.advance(bot_id, update["update_id"] + 1)
+            logger.warning("텔레그램 통신 재시도: %s", error.code)
+            await asyncio.sleep(min(max(error.retry_after, 1), 60))
+        except Exception as error:
+            logger.warning("처리 재시도: %s", type(error).__name__)
+            await asyncio.sleep(3)
 
 
 def run(check=False):
@@ -198,17 +275,7 @@ def run(check=False):
                 print("토큰·DB·폴링 설정 정상", flush=True)
                 return
             print("DM 접수 대기 중. 종료: Ctrl+C", flush=True)
-            while True:
-                try:
-                    poll_once(api, bot_id)
-                except TelegramError as error:
-                    if error.code in {401, 404, 409}:
-                        raise
-                    logger.warning("텔레그램 통신 재시도: %s", error.code)
-                    time.sleep(min(max(error.retry_after, 1), 60))
-                except Exception as error:
-                    logger.warning("처리 재시도: %s", type(error).__name__)
-                    time.sleep(3)
+            asyncio.run(poll_forever(api, bot_id))
     finally:
         api.close()
 

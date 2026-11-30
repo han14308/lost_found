@@ -154,7 +154,9 @@ class SearchDatabaseTests(unittest.TestCase):
         telegram.process_update(api,"telegram:test",update)
         self.assertIn("F-0002", api.send.call_args.args[1]["text"])
         self.assertEqual(self.search_api.call_args.kwargs["photo"].data, b"validated-photo")
-        self.assertEqual(telegram_store.session("telegram:test","42")["state"], state)
+        saved = telegram_store.session("telegram:test", "42")["state"]
+        self.assertEqual(saved["fields"], state["fields"])
+        self.assertEqual(saved["search"]["notices"][0]["notice_id"], "F-0002")
         with intake_store.connect() as conn:
             self.assertEqual(conn.execute("SELECT count(*) AS n FROM lost_reports").fetchone()["n"],1)
 
@@ -187,3 +189,60 @@ class SearchDatabaseTests(unittest.TestCase):
             self.assertEqual(loaded["approval"]["status"],"waiting_approval")
             with intake_store.connect() as conn:
                 self.assertEqual(conn.execute("SELECT data->>'status' AS status FROM jobs WHERE thread_id='local'").fetchone()["status"],"failed")
+
+    def test_telegram_place_and_pages_persist_without_new_report_or_search(self):
+        from test_telegram import update
+        from test_intake_improvements import results
+        state = {**new_state(), "stage": "submitted", "report_id": "L-000001",
+                 "fields": {**FIELDS, "place": "확인 불가"}}
+        with intake_store.connect() as conn:
+            conn.execute("INSERT INTO telegram_intake_sessions VALUES ('telegram:test','42',%s,%s)",
+                         (Jsonb(state), Jsonb({"text": "접수 완료"})))
+            conn.execute("INSERT INTO lost_reports (draft_id,bot_id,user_id,fields) VALUES (%s,'telegram:test','42',%s)",
+                         (state["draft_id"], Jsonb(state["fields"])))
+        self.search_api.return_value = results()
+        api = Mock()
+        telegram.process_update(api, "telegram:test", update(1, "습득물 검색"))
+        self.search_api.assert_not_called()
+        telegram.process_update(api, "telegram:test", update(2, "강남역"))
+        first = telegram_store.session("telegram:test", "42")["state"]
+        page = "page:" + first["search"]["id"] + ":1"
+        telegram.process_update(api, "telegram:test", update(3, data=page))
+        self.assertIn("F-005", api.send.call_args.args[1]["text"])
+        telegram.process_update(api, "telegram:test", update(4, data=page))
+        saved = telegram_store.session("telegram:test", "42")["state"]
+        self.assertEqual(saved["search"]["page"], 1)
+        self.search_api.assert_called_once()
+        self.assertEqual(saved["fields"], state["fields"])
+        with intake_store.connect() as conn:
+            row = conn.execute("SELECT fields FROM lost_reports").fetchone()
+            self.assertEqual(row["fields"], state["fields"])
+        telegram.process_update(api, "telegram:test", update(5, "/new"))
+        self.assertIsNone(telegram_store.session("telegram:test", "42")["state"]["search"])
+
+    def test_kakao_place_and_page_client_extra_are_persisted(self):
+        from app.kakao import app
+        from test_intake_improvements import results
+        state = {**new_state(), "stage": "submitted", "report_id": "L-000001",
+                 "fields": {**FIELDS, "place": "확인 불가"}}
+        with intake_store.connect() as conn:
+            conn.execute("INSERT INTO kakao_intake_sessions (bot_id,user_id,state) VALUES ('test-bot','u',%s)",
+                         (Jsonb(state),))
+        self.search_api.return_value = results()
+        def send(client, message, extra=None):
+            response = client.post("/kakao/skill", headers={"X-Skill-Key": "test-secret"}, json={
+                "bot": {"id": "test-bot"}, "userRequest": {"user": {"id": "u"}, "utterance": message},
+                "action": {"clientExtra": extra or {}}})
+            self.assertEqual(response.status_code, 200)
+            return intake_store.latest_reply("test-bot", "u")["last_reply"]
+        with TestClient(app) as client:
+            self.assertIn("장소가 필요", send(client, "습득물 검색")["text"])
+            self.search_api.assert_not_called()
+            first = send(client, "강남역")
+            extra = first["buttons"][0]["extra"]
+            second = send(client, "다음 결과", extra)
+            self.assertIn("F-005", second["text"])
+            self.assertEqual(second, send(client, "다음 결과", extra))
+            self.search_api.assert_called_once()
+            stale = send(client, "다음 결과", {"search_id": "a" * 32, "page": 2})
+            self.assertIn("이전 검색", stale["text"])

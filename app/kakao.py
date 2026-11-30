@@ -16,7 +16,7 @@ from agents.lost_intake import button, handle_message, reply
 from app.intake_photos import PhotoError, attach_photo, download_photo, kakao_photo_url
 from app.routes.lost_reports import router as lost_reports_router
 from app.routes.search import router as search_router
-from app.intake_search import search_turn
+from app.intake_search import is_search_message, search_turn
 
 logger = logging.getLogger(__name__)
 
@@ -95,8 +95,9 @@ def process_event(event_id):
     try:
         event, state = store.begin(event_id)
         photo_url = event["extra"].get("_photo_url")
-        if event["message"] == "습득물 검색":
-            turn = search_turn(state, bot_id=event["bot_id"], user_id=event["user_id"])
+        if not photo_url and is_search_message(state, event["message"]):
+            turn = search_turn(state, bot_id=event["bot_id"], user_id=event["user_id"],
+                               message=event["message"], extra=event["extra"])
         elif photo_url and state.get("stage") != "submitted":
             with httpx.Client(timeout=15) as client:
                 photo = download_photo(client, photo_url)
@@ -162,7 +163,8 @@ def receive_message(payload: SkillRequest, background: BackgroundTasks):
         raise HTTPException(422, "메시지가 비어 있습니다.")
     validate_callback(callback_url)
     # 예약 키는 clientExtra에서 신뢰하지 않는다. 인증된 스킬 요청의 사진만 처리한다.
-    extra = {"confirm_token": (payload.action.clientExtra or {}).get("confirm_token")}
+    client_extra = payload.action.clientExtra or {}
+    extra = {key: client_extra[key] for key in ("confirm_token", "search_id", "page") if key in client_extra}
     photo_url = kakao_photo_url(message)
     secure = payload.action.params.get("secureimage")
     if secure:

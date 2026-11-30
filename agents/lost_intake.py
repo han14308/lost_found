@@ -31,6 +31,7 @@ class IntakeState(TypedDict, total=False):
     report_id: str | None
     missing_fields: list[str]
     invalid_fields: list[str]
+    search: dict | None
     # 아래 값은 이번 그래프 실행에서만 사용한다.
     message: str
     extra: dict
@@ -42,7 +43,7 @@ class IntakeState(TypedDict, total=False):
 
 
 SESSION_KEYS = ("draft_id", "stage", "fields", "asked_field", "confirm_token",
-                "report_id", "missing_fields", "invalid_fields")
+                "report_id", "missing_fields", "invalid_fields", "search")
 
 
 def reply(text, *buttons):
@@ -56,7 +57,7 @@ def button(label, **extra):
 
 def new_state():
     return {"draft_id": uuid4().hex, "stage": "collecting", "fields": {}, "asked_field": None,
-            "confirm_token": None, "report_id": None, "missing_fields": [], "invalid_fields": []}
+            "confirm_token": None, "report_id": None, "missing_fields": [], "invalid_fields": [], "search": None}
 
 
 @dataclass
@@ -197,6 +198,13 @@ def ask_missing(state):
     needed = set(state["missing_fields"] + state["invalid_fields"])
     field = next(key for key in LostReport.model_fields if key in needed)
     prefix = "입력값을 확인하지 못했어요. " if field in state["invalid_fields"] else ""
+    if field == "lost_date" and field in state["invalid_fields"]:
+        try:
+            value = datetime.fromisoformat(str(state["fields"][field])).date()
+            if value > datetime.now(ZoneInfo("Asia/Seoul")).date():
+                prefix = "미래 날짜로는 접수할 수 없어요. 오늘 또는 이전 날짜로 다시 입력해주세요. "
+        except ValueError:
+            pass
     return {"stage": "collecting", "asked_field": field, "confirm_token": None,
             "answer": reply(prefix + QUESTIONS[field], button("접수 취소"))}
 
