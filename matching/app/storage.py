@@ -1,4 +1,4 @@
-"""작업, 승인된 공개 공고, 본인확인 정보 및 공고 임베딩을 저장한다."""
+"""작업, 승인된 공개 공고와 본인확인 정보를 저장한다."""
 import json
 import os
 import re
@@ -53,6 +53,7 @@ CREATE VIEW IF NOT EXISTS registry_notices AS SELECT * FROM notices;
 PUBLIC_FIELDS = ("notice_id", "item_name", "category", "sub_category", "color", "date",
                  "place", "org", "tel", "features", "content", "prepare", "photo", "owner")
 SEARCH_FIELDS = ("notice_id", "item_name", "category", "sub_category", "color", "date", "place", "org", "features", "photo")
+PUBLIC_NOTES = re.compile(r"(?:^|수령하시기 바랍니다\.\s*)특이사항\s*[:：]\s*(.*)$")
 
 
 def database_url():
@@ -133,17 +134,6 @@ def insert_notice(db, notice_id, thread_id, notice, verification=None):
     ))
 
 
-def make_vector(notice):
-    text = embeddings.feature_text(notice.get("features", {}))
-    return embeddings.embed(text) if text else None
-
-
-def insert_vector(db, notice_id, vector):
-    if vector is not None:
-        execute(db, "INSERT INTO notice_embeddings VALUES (?, ?, ?)",
-                (notice_id, embeddings.MODEL, dump(vector)))
-
-
 def save_job(db, job):
     if not isinstance(db, sqlite3.Connection):
         from psycopg.types.json import Jsonb
@@ -193,15 +183,10 @@ def migrate():
                 if notice_id in links or notice_id not in notices:
                     raise RuntimeError("기존 작업과 공고의 연결을 확인할 수 없습니다.")
                 links[notice_id] = thread_id
-        vectors = {}
         for notice_id, notice in notices.items():
             if notice["notice_id"] != notice_id:
                 raise RuntimeError("공고의 notice_id가 원본 키와 다릅니다.")
             insert_notice(db, notice_id, links.get(notice_id), notice)
-            vector = make_vector(notice)
-            insert_vector(db, notice_id, vector)
-            if vector is not None:
-                vectors[notice_id] = vector
         for job in jobs.values():
             save_job(db, job)
         db.executemany("INSERT INTO notice_verification VALUES (?, ?)",
@@ -214,14 +199,10 @@ def migrate():
                 raise RuntimeError(f"{table} 이전 데이터가 원본과 다릅니다.")
         actual_links = dict(db.execute("SELECT notice_id, thread_id FROM notices WHERE thread_id IS NOT NULL"))
         job_links = dict(db.execute("SELECT notice_id, thread_id FROM jobs WHERE notice_id IS NOT NULL"))
-        actual_vectors = {row[0]: json.loads(row[1]) for row in db.execute(
-            "SELECT notice_id, vector FROM notice_embeddings WHERE model = ?", (embeddings.MODEL,))}
-        if actual_links != links or job_links != links or actual_vectors != vectors or db.execute(
-                "PRAGMA foreign_key_check").fetchone():
-            raise RuntimeError("작업·공고 연결 또는 공고 임베딩을 검증하지 못했습니다.")
+        if actual_links != links or job_links != links or db.execute("PRAGMA foreign_key_check").fetchone():
+            raise RuntimeError("작업·공고 연결을 검증하지 못했습니다.")
         db.execute("INSERT INTO migrations VALUES ('json_registry')")
-        return {"jobs": len(jobs), "notices": len(notices), "verification": len(verification),
-                "embeddings": len(vectors), "links": len(links)}
+        return {"jobs": len(jobs), "notices": len(notices), "verification": len(verification), "links": len(links)}
 
 
 def publish_notice(notice, verification, thread_id):
@@ -234,7 +215,6 @@ def publish_notice(notice, verification, thread_id):
         if not history or history[-1]["action"] not in {"승인", "수정후승인"}:
             raise ValueError("담당자 승인을 받은 작업만 게시할 수 있습니다.")
 
-    vector = make_vector(notice)
     with connect(write=True) as db:
         existing = execute(db, "SELECT notice_id FROM registry_notices WHERE thread_id = ?", (thread_id,)).fetchone()
         if existing:
@@ -247,7 +227,6 @@ def publish_notice(notice, verification, thread_id):
         insert_notice(db, notice_id, thread_id, {**notice, "notice_id": notice_id}, verification)
         if isinstance(db, sqlite3.Connection):
             db.execute("INSERT INTO notice_verification VALUES (?, ?)", (notice_id, dump(verification)))
-        insert_vector(db, notice_id, vector)
         job = json.loads(execute(db, "SELECT payload FROM registry_jobs WHERE thread_id = ?", (thread_id,)).fetchone()["payload"])
         draft = job.get("draft") or {}
         draft.update(public=notice["features"], verify=verification["features"],
@@ -271,8 +250,7 @@ def get_public_notice(notice_id):
         return {key: notice[key] for key in PUBLIC_FIELDS if key in notice}
 
 
-def public_summary(row):
-    notice = json.loads(row["payload"])
+def public_summary(notice):
     result = {key: notice[key] for key in SEARCH_FIELDS if key in notice}
     for key in ("item_name", "place", "org"):
         result[key] = public_label(notice.get(key))
@@ -283,35 +261,26 @@ def public_summary(row):
 def list_public_notices():
     with connect() as db:
         rows = db.execute("SELECT payload FROM registry_notices ORDER BY found_date DESC, notice_id DESC")
-        return [public_summary(row) for row in rows]
+        return [public_summary(json.loads(row["payload"])) for row in rows]
 
 
-def find_candidates(lost_date, place, category, sub_category, color=None):
+def find_candidates(category, sub_category, color):
     with connect() as db:
-        sqlite = isinstance(db, sqlite3.Connection)
-        locate = "instr" if sqlite else "strpos"
-        filters = ["found_date >= ?", f"{locate}(place, ?) > 0"]
-        params = [lost_date.isoformat() if sqlite else lost_date, embeddings.normalize(place).casefold()]
-        for field, value in (("category", category), ("sub_category", sub_category), ("color", color)):
-            if value is not None:
-                filters.append(f"({field} IS NULL OR {field} = ?)")
-                params.append(value)
-        sql = f"SELECT payload FROM registry_notices WHERE {' AND '.join(filters)} ORDER BY found_date, notice_id"
-        return [public_summary(row) for row in execute(db, sql, params)]
-
-
-def candidate_vectors(notice_ids):
-    with connect() as db:
-        if isinstance(db, sqlite3.Connection):
-            rows = db.execute("""
-                SELECT notice_id, vector FROM notice_embeddings
-                WHERE model = ? AND notice_id IN (SELECT value FROM json_each(?))
-                """, (embeddings.MODEL, dump(notice_ids)))
-        else:
-            rows = db.execute("""
-                SELECT notice_id, vector FROM notice_embeddings WHERE model = %s AND notice_id = ANY(%s)
-                """, (embeddings.MODEL, list(notice_ids)))
-        return {row["notice_id"]: json.loads(row["vector"]) for row in rows}
+        rows = execute(db, """
+            SELECT payload FROM registry_notices
+            WHERE category = ? AND sub_category = ? AND color = ?
+            ORDER BY notice_id
+            """, (category, sub_category, color))
+        candidates = []
+        for row in rows:
+            notice = json.loads(row["payload"])
+            # features와 본인확인용 특이사항 대신 공개 본문의 구간만 사용한다.
+            match = PUBLIC_NOTES.search(embeddings.normalize(notice.get("content")))
+            notes = embeddings.search_notes(match[1]) if match else ""
+            if embeddings.label_key(notes) in embeddings.UNKNOWN_VALUES:
+                notes = ""
+            candidates.append((public_summary(notice), notes))
+        return candidates
 
 
 if __name__ == "__main__":

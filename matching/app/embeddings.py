@@ -1,5 +1,4 @@
-"""검색에 사용할 승인된 공개 특징의 정제와 BGE-M3 임베딩."""
-import json
+"""공개 특징과 검색 특이사항의 정제 및 BGE-M3 임베딩."""
 import math
 import os
 import re
@@ -18,10 +17,12 @@ PERSONAL = re.compile(
     r"[가-힣][*○]{1,3}[가-힣○*]?|\d[-*]+\*|"
     r"(?:성명|이름|명의자|성함|소유자|분실자)\s*[:= ]", re.I,
 )
-PRIVATE_CONTEXT = re.compile(
+SENSITIVE_CONTEXT = (
     r"전화번호|연락처|주민.?등록|카드.?번호|계좌|성명|명의자|소유자|일련.?번호|시리얼|"
-    r"각인|스티커|흠집|내용물|비밀번호|잠금화면|imei|serial|@|https?://", re.I,
+    r"내용물|비밀번호|잠금화면|imei|serial|@|https?://"
 )
+PRIVATE_CONTEXT = re.compile(SENSITIVE_CONTEXT + r"|각인|스티커|흠집", re.I)
+SENSITIVE_NOTES = re.compile(SENSITIVE_CONTEXT, re.I)
 ADDRESS = re.compile(r"[가-힣0-9]+(?:로|길|동)\s+\d+")
 
 
@@ -51,9 +52,11 @@ def public_features(features):
     return clean
 
 
-def feature_text(features):
-    clean = public_features(features)
-    return json.dumps(clean, ensure_ascii=False, sort_keys=True) if clean else ""
+def search_notes(value):
+    text = normalize(value)
+    if any(pattern.search(text) for pattern in (PERSONAL, SENSITIVE_NOTES, ADDRESS)):
+        return ""
+    return text
 
 
 class EmbeddingError(RuntimeError):
