@@ -1,4 +1,4 @@
-"""확정된 접수의 필수 텍스트 입력을 기존 matching 검색 API로 전달한다."""
+"""확정된 접수의 텍스트와 특이사항을 matching 검색 API로 전달한다."""
 import logging
 import os
 from uuid import uuid4
@@ -11,9 +11,10 @@ from agents.lost_schema import LostReport, UNKNOWN_ANSWERS, normalize_legacy_fie
 logger = logging.getLogger(__name__)
 
 
-def search(item_name, lost_date, place, *, color):
+def search(item_name, lost_date, place, *, color, special_notes="없음"):
     url = os.getenv("MATCHING_API_URL", "http://127.0.0.1:8002").rstrip("/")
-    data = {"item_name": item_name, "lost_date": lost_date.isoformat(), "place": place, "color": color}
+    data = {"item_name": item_name, "lost_date": lost_date.isoformat(), "place": place,
+            "color": color, "special_notes": special_notes or "없음"}
     response = httpx.post(url + "/api/search", data=data,
                           timeout=httpx.Timeout(180, connect=5), follow_redirects=False, trust_env=False)
     response.raise_for_status()
@@ -48,8 +49,11 @@ def page_turn(state, page):
         "photo_filter": "사진 분석과 입력 조건으로 검색한 결과입니다.",
         "photo_vector": "사진 분석과 입력 조건으로 검색한 결과입니다.",
         "text": "입력한 텍스트 조건으로 검색한 결과입니다.",
+        "embedding": "분류·색상이 같은 후보를 특이사항 유사도 순으로 표시합니다. 날짜·장소는 필터에 사용하지 않습니다.",
     }
     text += "\n\n" + descriptions[cache["mode"]] + " 실제 본인 물품인지는 확인이 필요합니다."
+    if cache.get("embedding_failed"):
+        text += "\n특이사항 유사도를 일부 계산하지 못해 해당 후보는 순위가 정확하지 않을 수 있습니다."
     buttons = []
     if page:
         buttons.append(button("이전 결과", search_id=cache["id"], page=page - 1))
@@ -83,22 +87,24 @@ def search_turn(state, *, bot_id, user_id, message="습득물 검색", extra=Non
         place = message.strip()
     if not place or place in UNKNOWN_ANSWERS or len(place) > 200:
         return Turn({**state, "search": {"awaiting_place": True}}, reply(
-            "접수는 저장되어 있습니다. 검색하려면 장소가 필요해요. 마지막으로 본 장소나 역 이름을 200자 이내로 입력해주세요. 예: 강남역\n입력한 장소는 검색 조건으로 사용합니다.",
+            "접수는 저장되어 있습니다. 검색 요청에 필요한 장소를 200자 이내로 입력해주세요. 예: 강남역\n현재 특이사항 매칭은 날짜·장소로 후보를 제한하지 않습니다.",
             button("검색 취소"), button("새 접수")))
     # 확정 신고의 원본은 보존하고, 추가 장소는 검색 조건으로만 저장한다.
     working = {**state, "search": {"place": place}} if cache.get("awaiting_place") else state
     try:
-        result = search(fields.item_name, fields.lost_date, place, color=fields.color)
+        result = search(fields.item_name, fields.lost_date, place, color=fields.color,
+                        special_notes=fields.special_notes or "없음")
         notices = result["notices"]
-        mode = result["mode"]
-        if mode not in {"photo_fallback", "photo_filter", "photo_vector", "text"}:
+        mode = result.get("mode", "embedding")
+        if mode not in {"photo_fallback", "photo_filter", "photo_vector", "text", "embedding"}:
             raise ValueError("알 수 없는 matching 응답")
         # 공개 표시 항목만 보관한다. 페이지 이동 때 사진 분석/검색을 다시 호출하지 않는다.
         notices = [{key: str(notice[key] or "")[:limit] for key, limit in {
             "notice_id": 100, "item_name": 100, "date": 20, "place": 120, "org": 100
         }.items()} for notice in notices]
         return page_turn({**working, "search": {"id": uuid4().hex, "notices": notices,
-                         "mode": mode, "page": 0, "place": place}}, 0)
+                         "mode": mode, "embedding_failed": bool(result.get("embedding_failed")),
+                         "page": 0, "place": place}}, 0)
     except Exception as error:
         logger.warning("접수 검색 실패: %s", type(error).__name__)
         text = "검색을 완료하지 못했습니다. 접수는 저장되어 있습니다. 잠시 후 다시 검색해주세요."

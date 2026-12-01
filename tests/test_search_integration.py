@@ -28,7 +28,7 @@ class SearchContractTests(unittest.TestCase):
         state = {**new_state(), "stage": "submitted", "report_id": "L-000001", "fields": fields.copy()}
         with patch("app.intake_search.search", return_value={"mode":"text", "notices":[]}) as invoke:
             turn = search_turn(state, bot_id="test-bot", user_id="u")
-        invoke.assert_called_once_with("지갑", date(2026,11,29), "강남역", color="블랙(검정)색")
+        invoke.assert_called_once_with("지갑", date(2026,11,29), "강남역", color="블랙(검정)색", special_notes="없음")
         self.assertEqual(turn.state["fields"], fields)
         self.assertFalse(turn.submit)
 
@@ -64,7 +64,7 @@ class SearchContractTests(unittest.TestCase):
         self.assertEqual(turn.state, state)
         self.assertFalse(turn.submit)
         self.assertIn("접수는 저장", turn.answer["text"])
-        self.assertEqual(invoke.call_args.kwargs, {"color": FIELDS["color"]})
+        self.assertEqual(invoke.call_args.kwargs, {"color": FIELDS["color"], "special_notes": "없음"})
         self.assertNotIn("private detail", str(invoke.call_args))
 
 
