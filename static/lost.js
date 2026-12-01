@@ -13,6 +13,7 @@ async function loadColors() {
 }
 
 $("lost-date").value = today();
+$("lost-date").max = today();
 $("search-form").onsubmit = async (event) => {
   event.preventDefault();
   const button = $("search-button");
@@ -31,8 +32,11 @@ $("search-form").onsubmit = async (event) => {
     }
     $("matches").innerHTML = data.notices.map(noticeCard).join("");
     status.textContent = data.notices.length
-      ? `검색 결과 ${data.notices.length}건. 분실일과 가까운 순으로 표시합니다.`
+      ? `검색 결과 ${data.notices.length}건. 특이사항이 비슷한 순으로 표시합니다.`
       : "조건에 맞는 습득물 공고가 없습니다.";
+    if (data.embedding_failed) {
+      status.textContent += " 일부 특이사항 유사도를 계산하지 못했습니다. 해당 후보는 목록 뒤에 표시합니다.";
+    }
   } catch {
     status.textContent = "검색을 완료하지 못했습니다. 다시 시도해 주세요.";
   } finally {

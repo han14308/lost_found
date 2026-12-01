@@ -328,19 +328,17 @@ Ollama를 실행하고 `ollama pull bge-m3`로 모델을 준비하세요. `OLLAM
 특이사항·사진 차단·폼 검증 테스트: `tests/test_intake_notes.py`. DB 통합 테스트는 운영 DB가 아닌 별도 임시 DB를 `TEST_DATABASE_URL`과 `DATABASE_URL`에 설정해 실행하세요.
 
 
-## 루트 웹의 기존 텍스트 검색 (2026-11-30)
+## 웹·봇 특이사항 매칭 통합 (2026-12-01)
 
-이 절은 루트 웹 `/lost.html`의 기존 검색 동작입니다. 봇은 위의 독립 matching 서버와 특이사항 임베딩 검색을 사용합니다.
-
-- `matching/`은 develop에서 병합한 독립 서비스 원본입니다. 루트 앱의 `app/search.py`는 그 텍스트 검색 기준을 현재 PostgreSQL `notices`에 적용하는 어댑터입니다. 공개 특징 정제는 `matching.app.embeddings`의 공통 함수를 사용합니다.
-- 필수 계약은 `item_name: str`, `lost_date: date`, `place: str`, `color: Literal[tuple(COLORS)]`입니다. `GET /api/categories`에서 색상 목록을 받습니다. 봇의 자연어 `검정`/`검은색`은 `블랙(검정)색`으로 정규화됩니다. 웹/API는 목록의 표준 코드를 보냅니다.
-- `POST /api/search`는 동일한 multipart 폼을 받고 `{"mode":"text","notices":[...]}`를 반환합니다. 사진을 보내면 422로 준비 중임을 안내합니다. 분실자 접수 `/api/lost-reports`는 사진 대신 `special_notes`를 받습니다.
-- 웹 `/lost.html`은 루트 서버의 텍스트 검색을 사용합니다. 카카오·텔레그램은 접수 확정 후 **습득물 검색** 버튼으로 matching 서버에 특이사항을 포함한 텍스트 입력을 전달합니다. 본인확인 특징은 전달하지 않습니다.
-- 루트 웹 텍스트 검색은 습득일 >= 분실일, 장소 부분 문자열, 확인된 분류·색상으로 필터링합니다. 봇은 matching 응답 순서대로 5건씩 페이지를 표시합니다. 현재 matching 서버는 사진 검색 대신 특이사항 임베딩으로 정렬하며 Ollama/BGE-M3 설정이 필요합니다.
-- 애매한 지점: 역 출구나 이동 경로 전체를 입력하면 공고 장소와 부분 일치하지 않을 수 있습니다. 위치 범위 완화 및 후보 점수 기준은 별도 합의가 필요합니다. 분류가 불명확하면 해당 조건을 걸지 않는 develop의 방식을 유지합니다.
-- 기존 공고의 `검정`처럼 저장된 색상도 조회 시 표준 코드로 비교합니다. 기존 신고 원본은 일괄 수정하지 않습니다.
-- 작업 복구: 새 작업에 `worker_owner`를 기록합니다. 같은 PC/프로젝트의 웹 서버가 재시작되면 중단된 `queued/running` 작업을 DB에서도 `failed`로 전환하고 재등록을 안내합니다. 승인 대기와 다른 팀원의 작업은 보존합니다. 소유자 표시가 없는 과거 작업은 자동으로 변경하지 않습니다. 자동 재실행은 아닙니다. 동일 PC에서 웹 서버는 한 인스턴스만 실행하세요.
-- 테스트: `tests/test_search_integration.py`에서 표준 색상, 검색 API, SQL 후보 필터, 공개 정보, 두 봇의 검색 및 작업 복구를 검증합니다.
+- 루트 웹 `/lost.html`, 카카오, 텔레그램 모두 `app/intake_search.py`의 HTTP 어댑터로 독립 matching 서버를 호출합니다. 접수 서버의 `MATCHING_API_URL`은 matching 서버(기본 8002)를 가리켜야 합니다. 루트 웹이나 카카오 서버 자신을 지정하지 마세요.
+- 웹 `POST /api/search`는 `item_name`, `lost_date`(YYYY-MM-DD), `place`, `color`(표준 색상), `special_notes`(1~400자)를 필수 폼 필드로 받습니다. 특이사항이 없으면 `없음`을 입력합니다. 사진은 받지 않습니다.
+- 웹과 봇은 같은 `LostReport` 검증을 사용합니다. 미래 날짜, 빈 문자열, 비표준 색상과 너무 긴 특이사항은 거절합니다. 봇은 자연어 색상을 표준값으로 변환하며, 특이사항이 없는 과거 신고는 `없음`으로 전달합니다.
+- matching은 물품명을 대·소분류로 분류하고, 대분류·소분류·색상이 같은 공고를 조회합니다. 공개 공고 본문의 특이사항과 입력 특이사항을 BGE-M3로 비교해 유사도 순으로 정렬합니다. 날짜·장소는 후보 필터로 사용하지 않습니다.
+- 응답은 `{"notices":[...]}`이며 후보에 `similarity`가 포함됩니다. `embedding_failed: true`이면 웹과 봇 모두 계산 실패를 안내하고 후보를 유지합니다. 웹은 응답 순서대로 표시하고 봇은 5개씩 나눠 표시합니다.
+- 연결 실패는 웹에서 503, 시간 초과는 504, 읽을 수 없는 응답은 502로 안내합니다. 사용자 입력 오류는 422입니다. 봇은 실패해도 확정 접수를 보존합니다.
+- 원래 `app/search.py`의 날짜·장소 기반 SQL 검색은 웹·봇 경로에서 더 이상 호출하지 않습니다. `matching/`을 실행하지 않으면 웹·봇 매칭도 동작하지 않습니다.
+- 공개 공고는 같은 PostgreSQL DB의 `notices`와 matching의 `registry_notices` 뷰를 사용합니다. 입력의 `lost_date`와 공고의 `found_date`는 서로 다른 날짜이며, 공고 응답에서는 습득일이 `date`로 표시됩니다. 본인확인 정보는 검색 결과에서 제외합니다.
+- 검증: `tests/test_web_matching.py`, `tests/test_matching_api.py`, `tests/test_search_integration.py`. 실제 DB를 바꾸는 통합 테스트는 별도 테스트 DB에서만 실행합니다.
 
 
 ### 통합 접수·검색 흐름

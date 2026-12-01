@@ -48,11 +48,12 @@ class SearchContractTests(unittest.TestCase):
         app = FastAPI()
         app.include_router(router)
         with TestClient(app) as client, patch("app.routes.search.search", return_value={"mode": "text", "notices": []}) as invoke:
-            self.assertEqual(client.post("/api/search", data=FIELDS).json(), {"mode": "text", "notices": []})
+            self.assertEqual(client.post("/api/search", data={**FIELDS, "special_notes": "파란 키링"}).json(), {"mode": "text", "notices": []})
             self.assertEqual(invoke.call_args.kwargs["color"], FIELDS["color"])
+            self.assertEqual(invoke.call_args.kwargs["special_notes"], "파란 키링")
             for color in ("검은색", "확인 불가", ""):
-                self.assertEqual(client.post("/api/search", data={**FIELDS, "color": color}).status_code, 422)
-            self.assertEqual(client.post("/api/search", data=FIELDS,
+                self.assertEqual(client.post("/api/search", data={**FIELDS, "special_notes": "없음", "color": color}).status_code, 422)
+            self.assertEqual(client.post("/api/search", data={**FIELDS, "special_notes": "없음"},
                 files={"photo": ("a.png", b"photo", "image/png")}).status_code, 422)
             self.assertEqual(invoke.call_count, 1)
 

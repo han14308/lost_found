@@ -17,16 +17,20 @@
     <div class="form-body">
       <div class="form-grid">
         <label for="item-name">물품명<span class="req">*</span></label>
-        <input id="item-name" name="item_name" placeholder="예) 에어팟" required>
+        <input id="item-name" name="item_name" maxlength="100" placeholder="예) 에어팟" required>
         <label for="lost-date">분실 날짜<span class="req">*</span></label>
         <input id="lost-date" type="date" name="lost_date" required>
         <label for="place">분실 위치<span class="req">*</span></label>
-        <input id="place" class="full" name="place" placeholder="예) 강남역" required>
+        <input id="place" class="full" name="place" maxlength="200" placeholder="예) 강남역" required>
         <label for="color">색상<span class="req">*</span></label>
         <select id="color" name="color" class="full" required>
           <option value="">색상 목록을 불러오는 중입니다.</option>
         </select>
+        <label for="special-notes">특이사항<span class="req">*</span></label>
+        <textarea id="special-notes" name="special_notes" class="full" rows="3" maxlength="400"
+          aria-describedby="search-help" placeholder="예) 모서리가 닳고 파란 키링이 달려 있어요. 특징이 없으면 '없음'을 입력하세요." required></textarea>
       </div>
+      <p id="search-help" class="hint">분류·색상이 같은 물품을 특이사항이 비슷한 순서로 찾습니다. 날짜·장소로 결과를 제한하지 않습니다. 이름·연락처·카드번호는 입력하지 마세요.</p>
       <div class="btn-wrap"><button class="krds-btn primary" id="search-button">검색</button></div>
     </div>
   </form>
