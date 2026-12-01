@@ -1,10 +1,10 @@
 """습득물 공고 표준화 멀티에이전트 그래프 (LangGraph).
 
-registration → verification ─(불일치, 재시도 남음)→ registration
-                            └→ privacy → approval(interrupt, 담당자 결정)
-                                          ├ 승인 / 수정후승인 → 게시 → END
-                                          ├ 수정요청 → registration (상한 넘으면 approval에서 다시 대기)
-                                          └ 폐기 → END
+registration → classification_complete → privacy → approval
+소분류 에이전트의 대분류 불일치 → revision(공통 예산 1회) → registration
+최종 검증기는 기본 경로에서 제외하고 비교 실험에서만 명시적으로 활성화한다.
+approval에서 담당자 결정을 기다린다(interrupt).
+승인 / 수정후승인 → 게시 → END; 수정요청 → registration(별도 상한); 폐기 → END.
 """
 import os
 import atexit
@@ -15,31 +15,42 @@ from langgraph.graph import END, START, StateGraph
 from psycopg.rows import dict_row
 from psycopg_pool import ConnectionPool
 
-from agents.nodes import approval, privacy, registration, verification
+from agents.nodes import approval, privacy, registration, verification, complete_without_verification
 from agents.state import NoticeState
 
-MAX_RETRY = 2                                     # 검증 실패 시 재추출 상한 (노션: 초안 값)
-
-
-def after_verification(state):
-    if not state["problems"]:
-        return "privacy"
-    return "registration" if state["tries"] <= MAX_RETRY else "privacy"   # 상한 넘으면 문제를 달고 담당자에게
+from agents.retry_policy import (after_registration, after_revision, after_verification,
+                                 reserve_revision)
 
 
 def after_approval(state):
     return {"revising": "registration", "revise_limit": "approval"}.get(state["status"], "end")
 
 
-def assemble(checkpointer=None):
+def assemble(checkpointer=None, *, enable_verification=False):
     builder = StateGraph(NoticeState)
-    for name, fn in [("registration", registration), ("verification", verification),
-                     ("privacy", privacy), ("approval", approval)]:
+    for name, fn in [("registration", registration),
+                     ("revision", reserve_revision), ("privacy", privacy), ("approval", approval)]:
         builder.add_node(name, fn)
+    if enable_verification:
+        builder.add_node("verification", verification)
+    else:
+        builder.add_node("classification_complete", complete_without_verification)
+    def next_classification(state):
+        destination = after_registration(state)
+        if destination == "verification" and not enable_verification:
+            return "classification_complete"
+        return destination
     builder.add_edge(START, "registration")
-    builder.add_edge("registration", "verification")
-    builder.add_conditional_edges("verification", after_verification,
+    destination = "verification" if enable_verification else "classification_complete"
+    builder.add_conditional_edges("registration", next_classification,
+                                  {"revision": "revision", destination: destination})
+    builder.add_conditional_edges("revision", after_revision,
                                   {"registration": "registration", "privacy": "privacy"})
+    if enable_verification:
+        builder.add_conditional_edges("verification", after_verification,
+                                      {"revision": "revision", "privacy": "privacy"})
+    else:
+        builder.add_edge("classification_complete", "privacy")
     builder.add_edge("privacy", "approval")
     builder.add_conditional_edges("approval", after_approval,
                                   {"registration": "registration", "approval": "approval", "end": END})

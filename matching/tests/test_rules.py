@@ -22,7 +22,8 @@ assert "홍길동" not in str(d["notice"])                                 # 습
 
 # 분기: 검증 재시도 상한, 담당자 결정
 assert after_verification({"problems": [], "tries": 0}) == "privacy"
-assert after_verification({"problems": ["x"], "tries": 1}) == "registration"
+assert after_verification({"problems": ["x"], "revision_count": 0, "revision_target": "minor"}) == "privacy"
+assert after_verification({"problems": ["x"], "revision_count": 0, "revision_target": "major"}) == "revision"
 assert after_verification({"problems": ["x"], "tries": 3}) == "privacy"
 assert after_approval({"status": "revising"}) == "registration"
 assert after_approval({"status": "revise_limit"}) == "approval"

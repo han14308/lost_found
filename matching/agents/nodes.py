@@ -13,8 +13,10 @@ from langchain_openai import ChatOpenAI
 from langgraph.types import interrupt
 from pydantic import BaseModel, Field
 
-from agents.categories import (ALWAYS_PRIVATE, ALWAYS_VERIFY, CATEGORIES, COLORS, MODEL_CATEGORIES, NAME_EXAMPLES,
+from agents.categories import (ALWAYS_PRIVATE, ALWAYS_VERIFY, CATEGORIES, CLASSIFICATION_RULES, COLORS, MODEL_CATEGORIES, NAME_EXAMPLES,
                                handover_for, notice_text, template_for)
+from agents.classification import HierarchicalClassifier, MAJOR_PROMPT, SPECIALIST_PROMPTS, SUBCATEGORY_GUIDES
+from agents.retry_policy import can_revise, revision_count
 from agents.state import Feature, UNKNOWN, handoff
 from mcp_server.client import call_tool, mask, mask_name
 from ocr.mask import mask_photo
@@ -81,64 +83,143 @@ class Extract(BaseModel):
     features: list[Feature]
 
 
-REG_PROMPT = ("습득물 등록 담당입니다. 아래 자료에 적힌 내용만 근거로 물품 분류와 특징을 뽑으세요. "
-              "담당자가 고른 분류가 있으면 그대로 쓰고, 담당자 수정 요청이 있으면 메모보다 우선하세요. "
-              f"분류별 템플릿 항목을 모두 채우고, 근거가 없는 항목은 '{UNKNOWN}'로 쓰세요. 지어내지 마세요.\n"
-              f"{sorted(MODEL_CATEGORIES)}는 사진 판독의 '모델 추정'을 모델명에 쓰고, 물품명도 '제조사 모델명 종류'로 쓰세요 "
-              "(예: 애플 에어팟 맥스 헤드폰). 색·재질만으로 이름 짓지 마세요.\n"
-              f"분류(대분류: 소분류): {CATEGORIES}\n"
-              f"템플릿: { {c: template_for(c) for c in CATEGORIES} }")
-reg_llm = llm.with_structured_output(Extract, method="function_calling")
+REG_PROMPT = MAJOR_PROMPT
+classifier = HierarchicalClassifier(llm, Extract)
 
 
 def registration(state):
     if "photo_desc" not in state:                 # 사진은 처음 한 번만 가리고 판독 (재추출·수정 요청 때 다시 부르지 않음)
         desc, masked = describe_photo(state.get("photo_path"))
         state = {**state, "photo_desc": desc, "masked_photo_path": masked, "photo_path": None}   # 이후로는 가린 사진만 씀
-    prompt = REG_PROMPT
-    if state.get("problems"):                     # 검증에서 돌아온 경우
-        prompt += "\n이전 추출의 문제: " + "; ".join(state["problems"])
-    r = reg_llm.invoke([SystemMessage(prompt), HumanMessage(source_text(state))])
-
+    content = [{"type": "text", "text": source_text(state)}]
+    photo = state.get("masked_photo_path")
+    if not photo and state.get("photo_path"):
+        photo, _ = mask_photo(state["photo_path"])
+        if not photo:
+            raise ValueError("Masked photo unavailable")
+        state = {**state, "masked_photo_path": photo}
+    if photo:
+        mime = mimetypes.guess_type(photo)[0] or "image/jpeg"
+        data = base64.b64encode(Path(photo).read_bytes()).decode()
+        content.append({"type": "image_url", "image_url": {"url": f"data:{mime};base64,{data}"}})
     report = state["report"]
-    category = report.get("category_main") or r.category          # 담당자 선택이 우선
+    fixed = (state.get("item", {}).get("category")
+             if state.get("revision_pending") and state.get("revision_target") == "minor" else None)
+    r, category, trace = classifier.classify(content, selected_category=report.get("category_main"),
+                                              fixed_category=fixed, problems=state.get("problems", []))
+    mismatch = bool(getattr(r, "route_mismatch", False))
+    problems = ([f"대분류 불일치: {r.reason}; 제안 대분류: {r.suggested_category or '확인 필요'}"]
+                if mismatch else [])
+    target = "major" if mismatch and not report.get("category_main") else "none"
     sub = report.get("category_sub") or r.sub_category
     if sub not in CATEGORIES[category]:                             # 목록에 없는 소분류는 버림
         sub = ""
     got = {f.name: f.value for f in r.features}
     features = {k: got.get(k) or UNKNOWN for k in template_for(category)}   # 템플릿 항목은 코드로 보장
     item = {"category": category, "sub_category": sub, "item_name": r.item_name, "color": r.color, "features": features}
-    return {"item": item, "photo_desc": state["photo_desc"], "photo_path": state.get("photo_path"),
+    return {"revision_count": revision_count(state), "revision_pending": False,
+            "revision_target": target, "classification_mismatch": mismatch,
+            "classification_status": "pending", "problems": problems,
+            "item": item, "photo_desc": state["photo_desc"], "photo_path": state.get("photo_path"),
             "masked_photo_path": state.get("masked_photo_path"),
-            "handoffs": [handoff("registration_agent", "verification_agent", "추출 결과 검증")]}
+            "classification_trace": state.get("classification_trace", []) + trace,
+            "handoffs": [handoff("registration_agent", "classification_router", "분류 결과와 복귀 필요 여부 전달")]}
+
+
+def complete_without_verification(state):
+    """Finish classification without an LLM review or a false verified status."""
+    problems = list(state.get("problems", []))
+    mismatch = state.get("classification_mismatch", False)
+    if mismatch and not problems:
+        problems = ["대분류 불일치가 남아 있어 담당자 확인이 필요합니다."]
+    to_check = list(problems)
+    if state["item"]["features"].get("모델명") == UNKNOWN:
+        to_check.append("모델명 확인 (기기 뒷면 표기, 설정 화면, 각인 등)")
+    return {"revision_count": revision_count(state), "revision_pending": False,
+            "revision_target": "none", "problems": problems, "to_check": to_check,
+            "classification_status": "review_required" if mismatch or problems else "unverified",
+            "handoffs": [handoff("classification_router", "privacy_agent", "공개 범위 판단")]}
 
 
 # ---- ② Verification Agent: 정확성 + 담당자가 확인할 점 ----
 class Check(BaseModel):
     ok: bool = Field(description="모든 값이 자료로 뒷받침되면 true")
+    error_scope: Literal["none", "major", "minor", "uncertain"] = Field(default="none",
+        description="none=통과, major=대분류 오류, minor=대분류는 맞고 소분류·특징 오류, uncertain=사진만으로 판단 불가")
     problems: list[str] = Field(description="자료에 없는데 적힌 값, 분류 오류 등. 없으면 빈 목록")
     to_check: list[str] = Field(description="담당자가 실물을 보고 확인하면 공고가 좋아질 점 (최대 3개). "
                                             "예: 메모에 브랜드가 없음, 내용물 확인 필요")
+    corrected_photo_desc: str | None = Field(default=None, description="첨부 사진과 기존 사진 판독이 다를 때만 사진에 실제로 보이는 내용으로 판독문 전체를 정정. 식별번호·이름은 적지 않음. 정정 불필요 시 null")
 
 
 VER_PROMPT = (f"습득물 검증 담당입니다. 추출 결과의 각 값이 자료에 근거가 있는지 확인하세요. "
               f"'{UNKNOWN}'은 문제가 아닙니다. 자료에 없는 값을 지어냈거나 분류가 틀렸으면 problems에 적으세요. "
-              "사진 판독의 '모델 추정'과 그로부터 정한 제조사·모델명·물품명은 근거가 있는 값으로 인정하고(problems 아님), "
-              "대신 to_check에 실물 확인을 요청하세요. 담당자가 분류를 고르지 않은 것도 문제가 아닙니다. "
+              "첨부 사진을 직접 보고 기존 사진 판독과 추출 결과를 독립적으로 대조하세요. 기존 판독문이나 모델 추정을 정답으로 가정하지 마세요. "
+              "사진과 판독문이 다르면 corrected_photo_desc에 전체 판독문을 정정하고, 잘못된 분류·특징과 수정 방향을 problems에 적어 재추출하게 하세요. "
+              "사진만으로 제조사·모델을 확정할 수 없으면 단정하지 말고 to_check에 확인을 요청하세요. "
+              "분류 수정이 필요하면 problems에 '대분류 > 소분류'의 정확한 허용 조합과 사진 근거를 명시하고, "
+              "corrected_photo_desc에도 판독한 로고·물품 종류 등 재분류에 필요한 근거를 구체적으로 반영하세요. "
+              "색상 필드는 대표 색 하나만 허용합니다. 여러 색이 있어도 대표 색이 사진에 있으면 인정하고 다중 색상 값을 요구하지 마세요. "
+              "검증 문장에도 사람 이름·카드번호·증명서 번호를 옮기지 마세요. 담당자가 분류를 고르지 않은 것도 문제가 아닙니다. "
+              "대분류와 소분류를 각각 반드시 검토하세요. 대분류가 틀리면 error_scope=major, "
+              "대분류는 맞지만 소분류·물품명·특징이 틀리면 minor, 사진으로 판단 불가능하면 uncertain, "
+              "모두 맞으면 none으로 답하세요. uncertain을 재시도로 해결할 수 있다고 추정하지 마세요. "
+              f"허용 분류: {CATEGORIES}\n{CLASSIFICATION_RULES}\n"
               f"'{UNKNOWN}'으로 남은 중요한 항목은 담당자가 확인할 점(to_check)으로 적으세요.")
 ver_llm = llm.with_structured_output(Check, method="function_calling")
 
 
 def verification(state):
-    c = ver_llm.invoke([SystemMessage(VER_PROMPT),
-                        HumanMessage(f"[자료]\n{source_text(state)}\n\n[추출 결과]\n{state['item']}")])
+    # Normalize legacy state before incrementing tries; the budget never resets here.
+    count = revision_count(state)
+    rules = SUBCATEGORY_GUIDES.get(state['item'].get('category'), {})
+    text = (f"[자료]\n{source_text(state)}\n\n[추출 결과]\n{state['item']}"
+            f"\n[해당 대분류의 소분류 규칙]\n{rules}"
+            f"\n[소분류 에이전트의 불일치 보고]\n{state.get('problems', [])}")
+    content = [{"type": "text", "text": text}]
+    photo = state.get("masked_photo_path")
+    try:
+        if not photo and state.get("photo_path"):
+            photo, _ = mask_photo(state["photo_path"])
+            if not photo:
+                raise ValueError("Masked photo unavailable")
+        if photo:
+            mime = mimetypes.guess_type(photo)[0] or "image/jpeg"
+            data = base64.b64encode(Path(photo).read_bytes()).decode()
+            content.append({"type": "image_url", "image_url": {"url": f"data:{mime};base64,{data}"}})
+    except Exception as exc:
+        return {"problems": [f"검증 사진을 안전하게 읽을 수 없음: {type(exc).__name__}"],
+                "to_check": ["사진 확인 후 다시 검증"], "tries": state.get("tries", 0) + 1,
+                "revision_count": count, "revision_pending": False, "revision_target": "none",
+                "classification_status": "review_required"}
+    c = ver_llm.invoke([SystemMessage(VER_PROMPT), HumanMessage(content=content)])
+    updates = {"revision_count": count, "revision_pending": False,
+               "verification_photo_checks": state.get("verification_photo_checks", 0) + int(bool(photo))}
+    if c.corrected_photo_desc:
+        updates["photo_desc"] = c.corrected_photo_desc
     to_check = c.to_check
     if state["item"]["features"].get("모델명") == UNKNOWN:      # 전자기기 모델명은 매칭 핵심이라 코드로 확인 요청
         to_check = ["모델명 확인 (기기 뒷면 표기, 설정 화면, 각인 등)"] + to_check
-    if c.ok:
-        return {"problems": [], "to_check": to_check,
+    # An unresolved specialist disagreement cannot silently become a verified result.
+    mismatch = state.get("classification_mismatch", False)
+    if c.ok and not c.problems and not mismatch and c.error_scope == "none":
+        return {**updates, "problems": [], "to_check": to_check,
+                "revision_target": "none", "classification_status": "verified",
                 "handoffs": [handoff("verification_agent", "privacy_agent", "공개 범위 판단")]}
-    return {"problems": c.problems, "to_check": to_check, "tries": state.get("tries", 0) + 1}
+    problems = list(c.problems)
+    if mismatch:
+        problems.extend(p for p in state.get("problems", []) if p not in problems)
+    target = "major" if mismatch else c.error_scope
+    if target not in {"major", "minor"}:
+        target = "none"
+    # A user-selected category is never silently overwritten by model retries.
+    report = state["report"]
+    if (target == "major" and report.get("category_main")) or (target == "minor" and report.get("category_sub")):
+        target = "none"
+    updates.update(problems=problems or ["사진과 추출 결과를 다시 대조해 확인하세요."],
+                   to_check=to_check, tries=state.get("tries", 0) + 1, revision_target=target)
+    updates["classification_status"] = "revising" if can_revise({**state, **updates}) else "review_required"
+    return updates
 
 
 # ---- ③ Privacy Agent: 노출 최소화 ----
@@ -219,6 +300,8 @@ def approval(state, config: RunnableConfig):
     r = state["report"]
     d = interrupt({"draft": state["draft"], "problems": state.get("problems", []),
                    "to_check": state.get("to_check", []), "revisions": state.get("revisions", 0),
+                   "classification_status": state.get("classification_status"),
+                   "revision_count": revision_count(state),
                    "photo_desc": state.get("photo_desc", ""), "memo": r.get("memo", ""), "checks": r.get("checks", [])})
     act = d["action"]
     thread_id = config["configurable"]["thread_id"]
@@ -243,7 +326,8 @@ def approval(state, config: RunnableConfig):
                     "problems": [f"수정 요청이 {MAX_REVISE}회를 넘었습니다. 직접 고쳐 승인하거나 폐기해 주세요."]}
         feedback = "\n".join(x for x in [state.get("feedback"), d.get("comment", "")] if x)   # 이전 요청도 유지
         return {"status": "revising", "feedback": feedback, "revisions": state.get("revisions", 0) + 1,
-                "tries": 0, "problems": [],
+                "tries": 0, "problems": [], "revision_count": revision_count(state),
+                "revision_pending": False, "revision_target": "none", "classification_mismatch": False,
                 "handoffs": [handoff("approval", "registration_agent", "담당자 수정 요청: " + d.get("comment", ""))]}
 
     return {"status": "discarded"}
