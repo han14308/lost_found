@@ -1,6 +1,5 @@
 """카카오 전용 입출력 서버. 실행: python -m uvicorn app.kakao:app --port 8001"""
 import logging
-import json
 import os
 import secrets
 import threading
@@ -12,11 +11,10 @@ from fastapi import BackgroundTasks, Depends, FastAPI, Header, HTTPException
 from pydantic import BaseModel, Field
 
 from app import intake_store as store  # .env를 먼저 읽는다.
-from agents.lost_intake import button, handle_message, reply
-from app.intake_photos import PhotoError, attach_photo, download_photo, kakao_photo_url
+from agents.lost_intake import Turn, button, handle_message, reply
 from app.routes.lost_reports import router as lost_reports_router
 from app.routes.search import router as search_router
-from app.intake_search import search_turn
+from app.intake_search import is_search_message, search_turn
 
 logger = logging.getLogger(__name__)
 
@@ -94,21 +92,18 @@ def process_event(event_id):
     event = None
     try:
         event, state = store.begin(event_id)
-        photo_url = event["extra"].get("_photo_url")
-        if event["message"] == "습득물 검색":
-            turn = search_turn(state, bot_id=event["bot_id"], user_id=event["user_id"])
-        elif photo_url and state.get("stage") != "submitted":
-            with httpx.Client(timeout=15) as client:
-                photo = download_photo(client, photo_url)
-            turn = attach_photo(state, photo, handler=handle_message)
+        if event["extra"].get("_photo_url"):
+            turn = Turn(state, reply("사진 접수는 지원하지 않습니다. 특이사항을 글로 입력해주세요."))
+        elif is_search_message(state, event["message"]):
+            turn = search_turn(state, bot_id=event["bot_id"], user_id=event["user_id"],
+                               message=event["message"], extra=event["extra"])
         else:
             turn = handle_message(state, event["message"], event["extra"])
         answer = store.complete(event, turn)
     except Exception as error:
         # 예외 문자열에는 API 주소/키 등이 들어갈 수 있어 종류만 기록한다.
         logger.warning("접수 요청 %s 처리 실패: %s", event_id, type(error).__name__)
-        answer = reply(str(error) if isinstance(error, PhotoError) else
-                       "처리 중 문제가 생겼습니다. 이전 입력은 유지됩니다. 같은 내용을 다시 보내주세요.")
+        answer = reply("처리 중 문제가 생겼습니다. 이전 입력은 유지됩니다. 같은 내용을 다시 보내주세요.")
         try:
             store.fail(event_id, answer)
         except Exception as db_error:
@@ -162,25 +157,14 @@ def receive_message(payload: SkillRequest, background: BackgroundTasks):
         raise HTTPException(422, "메시지가 비어 있습니다.")
     validate_callback(callback_url)
     # 예약 키는 clientExtra에서 신뢰하지 않는다. 인증된 스킬 요청의 사진만 처리한다.
-    extra = {"confirm_token": (payload.action.clientExtra or {}).get("confirm_token")}
-    photo_url = kakao_photo_url(message)
-    secure = payload.action.params.get("secureimage")
-    if secure:
-        try:
-            secure = json.loads(secure) if isinstance(secure, str) else secure
-            urls = secure["secureUrls"]
-            if isinstance(urls, str) and urls.startswith("List(") and urls.endswith(")"):
-                urls = urls[5:-1].split(", ")
-            if secure.get("privacyAgreement") != "Y" or not isinstance(urls, list) or len(urls) != 1:
-                raise ValueError()
-            photo_url = kakao_photo_url(urls[0])
-            if not photo_url:
-                raise ValueError()
-        except (ValueError, KeyError, TypeError, AttributeError):
-            return kakao_response(reply("사진은 한 번에 1장씩 보내주세요. 이미지 전송 동의도 확인해주세요."))
-    if photo_url:
-        extra["_photo_url"] = photo_url
-        message = "사진 첨부"
+    client_extra = payload.action.clientExtra or {}
+    extra = {key: client_extra[key] for key in ("confirm_token", "search_id", "page") if key in client_extra}
+    try:
+        photo_host = (urlsplit(message).hostname or "").endswith(".kakaocdn.net")
+    except ValueError:
+        photo_host = False
+    if photo_host or payload.action.params.get("secureimage"):
+        return kakao_response(reply("사진 접수는 지원하지 않습니다. 물품 정보를 글로 보내주세요. 특이사항은 마지막에 질문합니다."))
 
     # 이 명령은 AI를 호출하지 않고 이미 만들어진 답변을 바로 보여준다.
     if message == "결과 확인":

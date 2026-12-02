@@ -1,6 +1,7 @@
 """접수 스키마. 필수 여부·형식·추가 질문을 여기에서 함께 정의한다."""
 from copy import deepcopy
-from datetime import date
+from datetime import date, datetime
+from zoneinfo import ZoneInfo
 from typing import Literal
 
 from pydantic import BaseModel, ConfigDict, Field, ValidationInfo, create_model, field_validator
@@ -42,6 +43,9 @@ class LostReport(BaseModel):
     color: Color = Field(title="색상",
         description="matching 표준 색상 코드. 검은색은 블랙(검정)색. 불분명하면 null",
         json_schema_extra={"question": "물건의 색상은 무엇인가요? 예: 검정, 흰색, 파랑, 빨강"})
+    special_notes: str | None = Field(default=None, min_length=1, max_length=400, title="특이사항",
+        description="사용자가 말한 추가 특징이나 특이사항. 없으면 없음",
+        json_schema_extra={"question": "마지막으로 특이사항이 있나요? 예: 모서리가 닳았어요, 파란 키링이 달려 있어요. 없으면 '없음'이라고 해주세요. (400자 이내)"})
     public_features: str | None = Field(default=None, min_length=1, max_length=400, title="외관 특징",
         description="브랜드·모양·재질·크기 등 외관 특징. 개인 식별정보나 내용물은 제외",
         json_schema_extra={"question": "브랜드·모양·크기처럼 겉으로 구별할 특징이 있나요? 없으면 '없음'이라고 해주세요."})
@@ -59,7 +63,14 @@ class LostReport(BaseModel):
         description="MCP 조회로만 확장한 위치 정보. 실제 분실 노선 확정값이 아님",
         json_schema_extra={"derived": True})
     photo: str | None = Field(default=None, pattern=r"^[0-9a-f]{32}$", title="사진",
-        description="서버에 저장한 사진 ID", json_schema_extra={"derived": True})
+        description="이전 접수의 사진 ID (신규 사진 접수 중단)", json_schema_extra={"derived": True})
+
+    @field_validator("lost_date")
+    @classmethod
+    def past_or_today(cls, value):
+        if value > datetime.now(ZoneInfo("Asia/Seoul")).date():
+            raise ValueError("분실 날짜는 오늘(한국 시간)보다 미래일 수 없습니다.")
+        return value
 
     @field_validator("item_name")
     @classmethod

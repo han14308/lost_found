@@ -81,6 +81,7 @@ class SubwayTests(unittest.TestCase):
                   "color": "검정", "public_features": "가죽", "private_features": "별 각인"}
         with patch("agents.lost_intake.call_tool", side_effect=TimeoutError):
             turn = handle_message({}, "전체 정보", extract=lambda *_: fields)
+        turn = handle_message(turn.state, "없음")
         self.assertEqual(turn.state["stage"], "confirming")
         report = LostReport.model_validate(turn.state["fields"])
         self.assertEqual(report.place, "강남역")

@@ -35,6 +35,11 @@ def fake_handle(state, message, extra=None):
     return handle_message(state, message, extra, extract=fake_extract)
 
 
+def ready():
+    turn = fake_handle({}, "전체 정보")
+    return fake_handle(turn.state, "없음")
+
+
 class ConversationTests(unittest.TestCase):
     def setUp(self):
         lookup = patch("agents.lost_intake.call_tool", side_effect=lambda caller, tool, args, **kwargs: {
@@ -51,7 +56,7 @@ class ConversationTests(unittest.TestCase):
         self.assertFalse(turn.submit)
 
     def test_summary_hides_private_features_and_requires_button(self):
-        turn = fake_handle({}, "전체 정보")
+        turn = ready()
         self.assertEqual(turn.state["stage"], "confirming")
         self.assertNotIn("별 각인", turn.answer["text"])
         no_token = fake_handle(turn.state, "접수하기")
@@ -60,7 +65,7 @@ class ConversationTests(unittest.TestCase):
         self.assertTrue(confirmed.submit)
 
     def test_edit_invalidates_old_confirmation(self):
-        original = fake_handle({}, "전체 정보")
+        original = ready()
         old_token = original.state["confirm_token"]
         editing = fake_handle(original.state, "수정하기")
         unchanged = fake_handle(editing.state, "도움말")
@@ -72,7 +77,7 @@ class ConversationTests(unittest.TestCase):
         self.assertEqual(stale.state["fields"]["color"], "다크블루(어두운파랑)색")
 
     def test_cancel_and_restart(self):
-        turn = fake_handle({}, "전체 정보")
+        turn = ready()
         cancelled = fake_handle(turn.state, "접수 취소")
         self.assertEqual(cancelled.state["fields"], {})
         restarted = fake_handle(cancelled.state, "새 접수")
@@ -91,7 +96,7 @@ class ConversationTests(unittest.TestCase):
         for message in extracts:
             turn = handle_message(turn.state if turn else {}, message, extract=lambda msg, _: extracts[msg])
             asked.append(turn.state["asked_field"])
-        self.assertEqual(asked, [None, None, None])
+        self.assertEqual(asked, ["special_notes", None, None])
         self.assertEqual(turn.state["fields"]["place"], "강남역")
         self.assertEqual(turn.state["stage"], "confirming")
         # 선택 항목은 생략해도 확정 가능하다. 추출 모델도 같은 필드 정의를 사용한다.
@@ -122,7 +127,7 @@ class ConversationTests(unittest.TestCase):
 
     def test_langgraph_routes_on_validation_result(self):
         graph = build_graph(fake_extract)
-        for message, terminal in [("지갑 잃어버렸어요", "ask_missing"), ("전체 정보", "summarize")]:
+        for message, terminal in [("지갑 잃어버렸어요", "ask_missing"), ("전체 정보", "ask_notes")]:
             updates = list(graph.stream({**new_state(), "message": message, "extra": {},
                 "changed": False, "confirm_requested": False, "submit": False}, stream_mode="updates"))
             self.assertEqual([next(iter(update)) for update in updates],
@@ -171,6 +176,8 @@ class PostgresKakaoTests(unittest.TestCase):
             self.assertEqual(client.get("/health").status_code, 200)
             initial = self.send(client, "전체 정보")
             self.assertEqual(initial.status_code, 200)
+            self.assertIn("특이사항", str(self.last(client)))
+            self.send(client, "특이사항 없음")
             summary = self.last(client)
             token = summary["quickReplies"][0]["extra"]
             self.assertIn("접수할까요", summary["outputs"][0]["simpleText"]["text"])
@@ -225,7 +232,7 @@ class PostgresKakaoTests(unittest.TestCase):
             self.assertEqual(remote.post.call_count, 1)
             sent = remote.post.call_args.kwargs["json"]
             self.assertEqual(sent["version"], "2.0")
-            self.assertIn("지갑", str(sent))
+            self.assertIn("특이사항", str(sent))
             self.send(client, "전체 정보", callback=callback)
             self.assertEqual(remote.post.call_count, 1)
             with store.connect() as conn:
@@ -235,7 +242,7 @@ class PostgresKakaoTests(unittest.TestCase):
         with TestClient(app) as client, patch("app.kakao.httpx.Client") as http:
             http.return_value.__enter__.return_value.post.return_value.json.return_value = {"status": "FAIL"}
             self.send(client, "전체 정보", callback="https://bot-api.kakao.com/callback/failure")
-            self.assertIn("지갑", str(self.last(client)))
+            self.assertIn("특이사항", str(self.last(client)))
             with store.connect() as conn:
                 self.assertEqual(conn.execute("SELECT callback_status FROM kakao_intake_events").fetchone()["callback_status"], "failed")
 

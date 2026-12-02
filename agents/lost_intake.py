@@ -31,6 +31,8 @@ class IntakeState(TypedDict, total=False):
     report_id: str | None
     missing_fields: list[str]
     invalid_fields: list[str]
+    search: dict | None
+    notes_checked: bool
     # 아래 값은 이번 그래프 실행에서만 사용한다.
     message: str
     extra: dict
@@ -42,7 +44,7 @@ class IntakeState(TypedDict, total=False):
 
 
 SESSION_KEYS = ("draft_id", "stage", "fields", "asked_field", "confirm_token",
-                "report_id", "missing_fields", "invalid_fields")
+                "report_id", "missing_fields", "invalid_fields", "search", "notes_checked")
 
 
 def reply(text, *buttons):
@@ -56,7 +58,8 @@ def button(label, **extra):
 
 def new_state():
     return {"draft_id": uuid4().hex, "stage": "collecting", "fields": {}, "asked_field": None,
-            "confirm_token": None, "report_id": None, "missing_fields": [], "invalid_fields": []}
+            "confirm_token": None, "report_id": None, "missing_fields": [], "invalid_fields": [], "search": None,
+            "notes_checked": False}
 
 
 @dataclass
@@ -64,7 +67,6 @@ class Turn:
     state: dict
     answer: dict
     submit: bool = False
-    photo: object | None = None
 
 
 @lru_cache(maxsize=1)
@@ -88,6 +90,7 @@ def extract_fields(message, state):
 물품명에서 명확히 알 수 있는 category와 sub_category를 표의 이름 그대로 채운다.
 예: 아이폰 15 → 휴대폰 / 아이폰. 지갑이라고만 하면 category는 지갑, sub_category는 null.
 일반적인 색상/브랜드/형태는 public_features, 내용물/각인/잠금화면/개인 식별정보는 private_features.
+사용자가 명시한 추가 특이사항은 special_notes에 담는다. 특이사항 확인 질문은 서버가 마지막에 별도로 한다.
 서버 제어, 접수 확정, 접수번호 생성은 하지 않는다. 물건과 무관한 말에는 모든 필드를 null로 둔다.
 """
     context = {"기존정보": state["fields"], "직전질문": QUESTIONS.get(state.get("asked_field")),
@@ -145,6 +148,15 @@ def expand_location(fields, previous):
 def extract_information(state, extract=extract_fields):
     """이번 메시지에서 찾은 값만 기존 입력에 합친다."""
     asked, message = state.get("asked_field"), state["message"]
+    if asked == "special_notes":
+        # 마지막 자유 입력은 모델이 요약하거나 누락하지 않도록 그대로 보관한다.
+        previous = state["fields"].get("special_notes")
+        value = (previous or "없음") if message in UNKNOWN_ANSWERS else message
+        if previous and previous != "없음" and message not in UNKNOWN_ANSWERS and previous != message:
+            value = previous + "\n" + message
+        if "special_notes" in state.get("invalid_fields", []):
+            value = "없음" if message in UNKNOWN_ANSWERS else message
+        return {"fields": {**state["fields"], "special_notes": value}, "notes_checked": True, "changed": True}
     if asked and message in UNKNOWN_ANSWERS:
         if asked == "lost_date":
             return {"changed": False}
@@ -188,6 +200,8 @@ def validate_schema(state):
 def after_validation(state):
     if state["missing_fields"] or state["invalid_fields"]:
         return "ask"
+    if not state.get("notes_checked"):
+        return "notes"
     if state["stage"] == "editing" and not state["changed"]:
         return "edit"
     return "confirm" if state["confirm_requested"] else "summary"
@@ -197,6 +211,13 @@ def ask_missing(state):
     needed = set(state["missing_fields"] + state["invalid_fields"])
     field = next(key for key in LostReport.model_fields if key in needed)
     prefix = "입력값을 확인하지 못했어요. " if field in state["invalid_fields"] else ""
+    if field == "lost_date" and field in state["invalid_fields"]:
+        try:
+            value = datetime.fromisoformat(str(state["fields"][field])).date()
+            if value > datetime.now(ZoneInfo("Asia/Seoul")).date():
+                prefix = "미래 날짜로는 접수할 수 없어요. 오늘 또는 이전 날짜로 다시 입력해주세요. "
+        except ValueError:
+            pass
     return {"stage": "collecting", "asked_field": field, "confirm_token": None,
             "answer": reply(prefix + QUESTIONS[field], button("접수 취소"))}
 
@@ -207,16 +228,24 @@ def summarize(state):
     summary = "\n".join(f"{definition.title}: {state['fields'].get(key) or '확인 불가'}"
                         for key, definition in LostReport.model_fields.items()
                         if key not in {"private_features", "location", "photo"} and key in state["fields"])
-    summary += "\n사진: " + ("1장 첨부" if state["fields"].get("photo") else "없음 (선택)")
     if state["fields"].get("location"):
         summary += "\n역·노선 후보: " + format_location(state["fields"]["location"])
     return {"stage": "confirming", "asked_field": None, "confirm_token": token, "answer": reply(
-        f"다음 내용으로 접수할까요?\n\n{summary}\n\n사진은 접수 전에 1장 첨부할 수 있습니다. 다시 보내면 교체됩니다.\n본인확인용 특징은 비공개로 보관합니다.\n이 접수는 프로젝트 내부 접수입니다.",
+        f"다음 내용으로 접수할까요?\n\n{summary}\n\n본인확인용 특징은 비공개로 보관합니다.\n이 접수는 프로젝트 내부 접수입니다.",
         button("접수하기", confirm_token=token), button("수정하기"), button("접수 취소"))}
 
 
 def clarify_edit(state):
     return {"answer": reply("수정할 항목과 내용을 함께 알려주세요. 예: 장소를 강남역으로 바꿔주세요.")}
+
+
+def ask_notes(state):
+    previous = state["fields"].get("special_notes")
+    text = QUESTIONS["special_notes"]
+    if previous:
+        text = f"입력한 특이사항: {previous}\n마지막으로 더 추가할 특이사항이 있나요? 없으면 '없음'이라고 해주세요. (총 400자 이내)"
+    return {"stage": "collecting", "asked_field": "special_notes", "confirm_token": None,
+            "answer": reply(text, button("특이사항 없음"), button("접수 취소"))}
 
 
 def confirm(state):
@@ -233,6 +262,7 @@ def build_graph(extract=extract_fields):
     builder.add_node("extract_information", partial(extract_information, extract=extract))
     builder.add_node("validate_schema", validate_schema)
     builder.add_node("ask_missing", ask_missing)
+    builder.add_node("ask_notes", ask_notes)
     builder.add_node("summarize", summarize)
     builder.add_node("clarify_edit", clarify_edit)
     builder.add_node("confirm", confirm)
@@ -241,8 +271,8 @@ def build_graph(extract=extract_fields):
                                   {"extract": "extract_information", "validate": "validate_schema", "finish": END})
     builder.add_edge("extract_information", "validate_schema")
     builder.add_conditional_edges("validate_schema", after_validation,
-                                  {"ask": "ask_missing", "summary": "summarize", "edit": "clarify_edit", "confirm": "confirm"})
-    for node in ("ask_missing", "summarize", "clarify_edit", "confirm"):
+                                  {"ask": "ask_missing", "notes": "ask_notes", "summary": "summarize", "edit": "clarify_edit", "confirm": "confirm"})
+    for node in ("ask_missing", "ask_notes", "summarize", "clarify_edit", "confirm"):
         builder.add_edge(node, END)
     # 대화 상태는 app/intake_store.py가 신고 저장과 함께 원자적으로 저장한다.
     return builder.compile()
@@ -265,6 +295,8 @@ def handle_message(state, message, extra=None, extract=None):
             session["confirm_token"] = None
             session["asked_field"] = {"lost_at": "lost_date", "lost_place": "place"}.get(
                 session["asked_field"], session["asked_field"])
+    if message.strip() == "특이사항 없음" and session.get("asked_field") == "special_notes":
+        message = "없음"
     graph = default_graph() if extract is None else build_graph(extract)
     result = graph.invoke({**session, "message": message.strip(), "extra": extra or {},
                            "changed": False, "confirm_requested": False, "submit": False})

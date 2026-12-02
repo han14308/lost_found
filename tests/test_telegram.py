@@ -1,5 +1,6 @@
 """Telegram API는 가짜 응답, DB는 임시 스키마로 검증한다."""
 import os
+import asyncio
 import unittest
 from unittest.mock import Mock, patch
 from uuid import uuid4
@@ -93,29 +94,30 @@ class TelegramDatabaseTests(unittest.TestCase):
         return self.api.send.call_args.args[1]
 
     def test_edit_confirm_duplicates_and_restart(self):
-        answer = self.send(1, "전체 정보")
+        self.assertIn("특이사항", self.send(1, "전체 정보")["text"])
+        answer = self.send(2, "없음")
         self.assertNotIn("별 각인", answer["text"])
         old = answer["buttons"][0]["extra"]["confirm_token"]
-        self.send(2, data="edit")
-        self.send(3, "남색")
-        stale = self.send(4, data="confirm:" + old)
+        self.send(3, data="edit")
+        self.send(4, "남색")
+        stale = self.send(5, data="confirm:" + old)
         self.assertIn("접수할까요", stale["text"])
         token = stale["buttons"][0]["extra"]["confirm_token"]
-        answer = self.send(5, data="confirm:" + token)
+        answer = self.send(6, data="confirm:" + token)
         self.assertIn("L-000001", answer["text"])
         count = self.handle.call_count
-        self.send(5, data="confirm:" + token)
-        self.assertEqual(self.handle.call_count, count)
         self.send(6, data="confirm:" + token)
+        self.assertEqual(self.handle.call_count, count)
+        self.send(7, data="confirm:" + token)
         store.initialize()
-        self.assertIn("L-000001", self.send(7, "/status")["text"])
+        self.assertIn("L-000001", self.send(8, "/status")["text"])
         with common.connect() as conn:
             rows = conn.execute("SELECT * FROM lost_reports").fetchall()
             self.assertEqual(len(rows), 1)
             self.assertEqual(rows[0]["fields"]["color"], "다크블루(어두운파랑)색")
             self.assertEqual(rows[0]["fields"]["private_features"], "별 각인")
             self.assertEqual(conn.execute("SELECT count(*) AS n FROM kakao_intake_sessions").fetchone()["n"], 0)
-        self.assertNotIn("L-000001", self.send(8, "/status", user=99)["text"])
+        self.assertNotIn("L-000001", self.send(9, "/status", user=99)["text"])
 
     def test_start_then_description_only_asks_for_missing_information(self):
         initial = self.send(1, "/start")
@@ -128,11 +130,13 @@ class TelegramDatabaseTests(unittest.TestCase):
         with patch("agents.lost_intake.call_tool", return_value={"ok": True, "data": {
                 "query": "강남역", "status": "not_found", "stations": [], "source": "test"}}):
             answer = self.send(2, "어제 강남역에서 검은색 지갑을 잃어버렸어요.")
+        self.assertIn("특이사항", answer["text"])
+        answer = self.send(3, "없음")
         self.assertIn("접수할까요", answer["text"])
         saved = store.session(self.bot, "42")["state"]
         self.assertEqual(saved["fields"]["item_name"], "지갑")
         self.assertIsNone(saved["asked_field"])
-        resumed = self.send(3, "/start")
+        resumed = self.send(4, "/start")
         self.assertIn("접수할까요", resumed["text"])
         self.assertEqual(store.session(self.bot, "42")["state"]["fields"], saved["fields"])
 
@@ -148,20 +152,25 @@ class TelegramDatabaseTests(unittest.TestCase):
         self.assertEqual(store.session(self.bot, "42")["state"]["asked_field"], "item_name")
 
     def test_send_failure_retries_saved_answer_without_reprocessing(self):
-        self.api.call.return_value = [update(20, "전체 정보")]
-        self.api.send.side_effect = httpx.ConnectError("synthetic")
-        with self.assertRaises(httpx.ConnectError):
-            telegram.poll_once(self.api, self.bot)
-        self.assertEqual(store.offset(self.bot), 0)
-        self.api.send.side_effect = None
-        telegram.poll_once(self.api, self.bot)
+        self.api.send.side_effect = [httpx.ConnectError("synthetic"), None]
+        async def exercise():
+            poller = telegram.AsyncPoller(self.api, self.bot)
+            poller.submit([update(20, "전체 정보")])
+            await asyncio.wait_for(asyncio.gather(*poller.tasks.values()), timeout=10)
+            await poller.acknowledge()
+        asyncio.run(exercise())
         self.assertEqual(self.handle.call_count, 1)
         self.assertEqual(store.offset(self.bot), 21)
 
     def test_blocked_user_does_not_block_other_updates(self):
         self.api.call.return_value = [update(30, "/help"), update(31, "/help", user=99)]
         self.api.send.side_effect = [telegram.TelegramError(403), None]
-        telegram.poll_once(self.api, self.bot)
+        async def exercise():
+            poller = telegram.AsyncPoller(self.api, self.bot)
+            await poller.poll_once()
+            await asyncio.gather(*poller.tasks.values())
+            await poller.acknowledge()
+        asyncio.run(exercise())
         self.assertEqual(store.offset(self.bot), 32)
         self.assertEqual(self.api.send.call_count, 2)
 

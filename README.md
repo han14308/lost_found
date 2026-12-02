@@ -287,33 +287,30 @@ tests/         모델 없이 도는 규칙 테스트
 - 여러 웹 서버에서 동시에 같은 승인 작업을 처리하는 분산 작업 큐
 
 
-## 분실물 폼 API와 사진 첨부
+## 분실물 폼 API와 특이사항
 
-`POST /api/lost-reports`는 `multipart/form-data`를 받습니다. 구현은 `app/routes/lost_reports.py`입니다.
+`POST /api/lost-reports`는 폼 입력을 받습니다. 구현은 `app/routes/lost_reports.py`입니다.
 
 ```python
 item_name: str = Form(...)
 lost_date: date = Form(...)
 place: str = Form(...)
 color: Literal[tuple(COLORS)] = Form(...)
-photo: UploadFile | None = File(None)
+special_notes: str = Form("", max_length=400)
 ```
 
-성공 응답은 `201`, `{"report_id":"L-000002","status":"submitted","has_photo":true}` 형식입니다.
-웹 서버(`app.main`, 8000)의 `/lost_new.html`에서 이 API를 사용합니다.
-카카오 서버(8001)에도 같은 API를 제공하며 이 서버에서는 `X-Skill-Key` 인증이 필요합니다.
-스킬 엔드포인트 `/kakao/skill`은 카카오 규격의 JSON을 계속 받습니다.
+성공 응답은 `201`, `{"report_id":"L-000002","status":"submitted"}` 형식입니다.
+웹 서버(8000)의 `/lost_new.html`에는 필수 항목 뒤에 특이사항 입력칸이 있습니다. 빈 값은 `없음`으로 저장합니다.
+카카오 서버(8001)에도 같은 API를 제공하며 `X-Skill-Key` 인증이 필요합니다.
 
-- 사진은 선택 1장, 최대 10MB, JPG/PNG/WEBP/GIF입니다. 이미지 바이트를 실제로 검증하고 EXIF를 제거한 JPEG로 저장합니다(최대 2048px, GIF는 첫 프레임).
-- 텔레그램은 개인 채팅의 사진/이미지 파일과 캡션을 받습니다. 요약의 접수하기 버튼을 누르기 전에 보내세요. 다시 보내면 기존 사진을 교체하고 확인 버튼을 갱신합니다.
-- 카카오는 스킬 `userRequest.utterance`에 전달되는 카카오 CDN 사진 URL, 또는 `action.params.secureimage` 이미지 보안 전송 값을 처리합니다. 사진은 한 장씩 보내세요. 관리자 설정에 따라 사진이 스킬로 전달되는지는 실제 채널에서 확인해야 합니다.
-- 두 봇 모두 이미 확정된 신고의 사진은 바꾸지 않습니다. 새 접수를 시작하세요.
-- 사진은 접수 중에는 검증·저장만 합니다. 접수 확정 뒤 **습득물 검색** 버튼을 누르면 물품명·분실 날짜·장소·색상과 선택 사진을 matching의 기존 `POST /api/search`에 전달합니다.
-- `app/intake_search.py`에서 HTTP multipart로 전달합니다. 분석 프롬프트·검색 알고리즘은 matching 원본을 사용하며, 별도 분석 프로세스/worker나 자동 입력 기능은 없습니다.
-- 사진은 bot_id·user_id·draft_id·photo_id 및 확정 접수의 사진 ID가 일치할 때만 DB에서 가져옵니다. 비공개 특징, 사용자 ID, 접수번호는 matching에 전달하지 않습니다.
-- matching 연결 실패나 사진 누락 시 접수는 유지하고 재검색을 안내합니다. matching이 `photo_fallback`을 반환하면 텍스트 조건으로 검색했음을 표시합니다.
-- `lost_reports.fields`에 ISO 날짜와 사진 ID를 저장하며, 사진 바이트는 같은 DB의 `intake_photos`에 대화 상태와 함께 트랜잭션으로 저장합니다. 공개 사진 다운로드 API는 제공하지 않습니다.
-- 과거 미완료 대화의 `lost_place`는 `place`로 읽고, `lost_at`의 절대 날짜만 `lost_date`로 변환합니다. 과거의 '어제'는 현재 날짜로 재해석하지 않고 다시 묻습니다. 과거 확정 신고 원본은 유지합니다.
+- 두 봇은 필수 정보가 모두 유효해진 뒤 마지막으로 특이사항을 질문합니다. 답변 또는 **특이사항 없음** 버튼을 받은 뒤 요약·접수 확정으로 넘어갑니다.
+- 특이사항은 400자 이내의 원문으로 `lost_reports.fields.special_notes`에 저장합니다. 먼저 언급한 특이사항이 있어도 마지막에 추가 내용을 확인합니다.
+- 분실자 사진 업로드·다운로드·사진 검색 전달은 중단했습니다. 봇에서는 텍스트 입력을 안내하고, 폼 API에 `photo`를 보내면 422를 반환합니다.
+- 기존 접수와 사진 데이터는 삭제하지 않습니다. 이전 접수의 사진 ID는 읽을 수 있지만 matching에 전송하지 않습니다.
+- 접수 확정 뒤 **습득물 검색**을 누르면 물품명·분실 날짜·장소·색상만 matching의 기존 `POST /api/search`에 전달합니다. 특이사항과 본인확인용 특징은 검색 API에 보내지 않습니다.
+- matching의 사진 분석·프롬프트·검색 알고리즘은 수정하지 않았습니다.
+- 날짜는 한국 시간 기준 오늘까지 허용합니다. 장소가 `모름`이면 접수는 가능하지만 검색 전에 다시 입력받습니다.
+- 결과는 5개씩 이전·다음 버튼으로 보여주며 페이지 이동 시 재검색하지 않습니다.
 
 ### matching 검색 서버 연결
 
@@ -326,18 +323,18 @@ $env:MCP_PORT = '18801'
 ..\.venv\Scripts\python.exe -m uvicorn app.main:app --host 127.0.0.1 --port 8002
 ```
 
-matching의 기존 서버와 검색 API를 그대로 실행하며 소스는 수정하지 않습니다. `.env`의 DB 연결 정보가 matching 프로세스에도 적용되는지 확인하세요. 사진이 없으면 같은 API에 필수 텍스트 4개만 전송합니다. HTTP 연결은 5초, 검색 응답은 최대 180초 기다리며 실패 시 사용자가 재검색할 수 있습니다.
+matching의 기존 서버와 검색 API를 그대로 실행하며 소스는 수정하지 않습니다. `.env`의 DB 연결 정보가 matching 프로세스에도 적용되는지 확인하세요. 분실자 봇은 같은 API에 필수 텍스트 4개만 전송합니다. HTTP 연결은 5초, 검색 응답은 최대 180초 기다리며 실패 시 사용자가 재검색할 수 있습니다.
 
-사진·폼 검증 테스트: `tests/test_intake_photos.py`. DB 통합 테스트는 운영 DB가 아닌 별도 임시 DB를 `TEST_DATABASE_URL`과 `DATABASE_URL`에 설정해 실행하세요.
+특이사항·사진 차단·폼 검증 테스트: `tests/test_intake_notes.py`. DB 통합 테스트는 운영 DB가 아닌 별도 임시 DB를 `TEST_DATABASE_URL`과 `DATABASE_URL`에 설정해 실행하세요.
 
 
 ## develop 텍스트 매칭 통합 (2026-11-30)
 
 - `matching/`은 develop에서 병합한 독립 서비스 원본입니다. 루트 앱의 `app/search.py`는 그 텍스트 검색 기준을 현재 PostgreSQL `notices`에 적용하는 어댑터입니다. 공개 특징 정제는 `matching.app.embeddings`의 공통 함수를 사용합니다.
 - 필수 계약은 `item_name: str`, `lost_date: date`, `place: str`, `color: Literal[tuple(COLORS)]`입니다. `GET /api/categories`에서 색상 목록을 받습니다. 봇의 자연어 `검정`/`검은색`은 `블랙(검정)색`으로 정규화됩니다. 웹/API는 목록의 표준 코드를 보냅니다.
-- `POST /api/search`는 동일한 multipart 폼을 받고 `{"mode":"text","notices":[...]}`를 반환합니다. 사진을 보내면 422로 준비 중임을 안내합니다. 사진 첨부 저장은 `/api/lost-reports`에서 계속 지원합니다.
-- 웹 `/lost.html`은 루트 서버의 텍스트 검색을 사용합니다. 카카오·텔레그램은 접수 확정 후 **습득물 검색** 버튼으로 matching 서버에 필수 입력과 선택 사진을 전달합니다. 본인확인 특징은 전달하지 않습니다.
-- 루트 웹 텍스트 검색은 습득일 >= 분실일, 장소 부분 문자열, 확인된 분류·색상으로 필터링합니다. 봇은 matching 응답 순서대로 최대 5건을 표시합니다. 사진 검색의 필터·벡터 정렬·fallback은 matching 원본이 처리합니다. 벡터 검색에는 matching 서버의 Ollama/BGE-M3 설정이 필요합니다.
+- `POST /api/search`는 동일한 multipart 폼을 받고 `{"mode":"text","notices":[...]}`를 반환합니다. 사진을 보내면 422로 준비 중임을 안내합니다. 분실자 접수 `/api/lost-reports`는 사진 대신 `special_notes`를 받습니다.
+- 웹 `/lost.html`은 루트 서버의 텍스트 검색을 사용합니다. 카카오·텔레그램은 접수 확정 후 **습득물 검색** 버튼으로 matching 서버에 필수 텍스트 입력을 전달합니다. 본인확인 특징은 전달하지 않습니다.
+- 루트 웹 텍스트 검색은 습득일 >= 분실일, 장소 부분 문자열, 확인된 분류·색상으로 필터링합니다. 봇은 matching 응답 순서대로 5건씩 페이지를 표시합니다. 사진 검색의 필터·벡터 정렬·fallback은 matching 원본이 처리합니다. 벡터 검색에는 matching 서버의 Ollama/BGE-M3 설정이 필요합니다.
 - 애매한 지점: 역 출구나 이동 경로 전체를 입력하면 공고 장소와 부분 일치하지 않을 수 있습니다. 위치 범위 완화 및 후보 점수 기준은 별도 합의가 필요합니다. 분류가 불명확하면 해당 조건을 걸지 않는 develop의 방식을 유지합니다.
 - 기존 공고의 `검정`처럼 저장된 색상도 조회 시 표준 코드로 비교합니다. 기존 신고 원본은 일괄 수정하지 않습니다.
 - 작업 복구: 새 작업에 `worker_owner`를 기록합니다. 같은 PC/프로젝트의 웹 서버가 재시작되면 중단된 `queued/running` 작업을 DB에서도 `failed`로 전환하고 재등록을 안내합니다. 승인 대기와 다른 팀원의 작업은 보존합니다. 소유자 표시가 없는 과거 작업은 자동으로 변경하지 않습니다. 자동 재실행은 아닙니다. 동일 PC에서 웹 서버는 한 인스턴스만 실행하세요.
@@ -347,9 +344,9 @@ matching의 기존 서버와 검색 API를 그대로 실행하며 소스는 수�
 ### 통합 접수·검색 흐름
 
 1. 카카오/텔레그램 문장 → `agents/lost_intake.py`에서 필드 추출 → `LostReport` 검증. 부족한 필드만 질문합니다.
-2. `item_name`, `lost_date`, `place`, `color`가 채워지면 요약과 확인 버튼을 표시합니다. 사진은 선택 첨부입니다.
-3. 접수하기 버튼 → 대화 상태·접수·사진을 DB에 함께 저장합니다. 이 시점에는 검색을 자동 실행하지 않습니다.
-4. 습득물 검색 버튼 → 본인 확정 접수의 사진 조회 → `app/intake_search.py` → `MATCHING_API_URL/api/search`에 multipart 전송 → 결과를 봇으로 표시합니다.
+2. `item_name`, `lost_date`, `place`, `color`가 채워지면 마지막으로 특이사항을 질문합니다. 답변이나 `없음`을 받은 뒤 요약과 확인 버튼을 표시합니다.
+3. 접수하기 버튼 → 특이사항을 포함한 대화 상태·접수를 DB에 함께 저장합니다. 이 시점에는 검색을 자동 실행하지 않습니다.
+4. 습득물 검색 버튼 → `app/intake_search.py` → `MATCHING_API_URL/api/search`에 필수 텍스트 폼 전송 → 결과를 봇으로 표시합니다.
 5. 웹 `/lost_new.html`은 같은 스키마의 접수 API를 호출하고, `/lost.html`은 접수 저장 없이 검색 API를 직접 호출합니다.
 
 공통 스키마는 `agents/lost_schema.py`, 색상·분류 기준은 루트 `agents/categories.py`입니다. 과거 `lost_at`/`lost_place` 변환은 `normalize_legacy_fields()` 한 곳에서 담당하며 미완료 대화와 과거 확정 접수 검색에 함께 사용합니다. 확정 접수 원본은 변경하지 않습니다. 과거 상대 날짜는 현재 날짜로 해석하지 않고 재입력을 안내합니다.
