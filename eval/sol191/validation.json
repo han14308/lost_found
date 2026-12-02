@@ -1,0 +1,8 @@
+{
+  "images": 191,
+  "both_arms_complete": true,
+  "same_images_and_labels": true,
+  "source_and_image_hashes_valid": true,
+  "git_protocol_matches_run": true,
+  "independent_metric_recalculation": true
+}
