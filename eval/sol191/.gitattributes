@@ -1,2 +1,2 @@
 # Preserve exact frozen protocol bytes used by the recorded SHA-256 hashes.
-protocol/** -text
+protocol/** -text whitespace=blank-at-eol,blank-at-eof,space-before-tab,cr-at-eol
