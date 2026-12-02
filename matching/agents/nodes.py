@@ -262,4 +262,4 @@ def publish(draft, thread_id):
     except Exception as exc:
         logger.warning("공고 게시 실패 (%s)", type(exc).__name__)
     return {"status": "publish_retry", "draft": draft,
-            "problems": ["공고를 게시하지 못했습니다. MCP 및 Ollama 연결을 확인한 후 다시 승인해 주세요."]}
+            "problems": ["공고를 게시하지 못했습니다. MCP 연결을 확인한 후 다시 승인해 주세요."]}

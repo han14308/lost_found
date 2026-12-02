@@ -1,50 +1,67 @@
-"""분실물 검색 요청은 사진 및 분실자 입력을 저장하지 않는다."""
-import io
+"""분실자가 입력한 검색 조건을 검증한다."""
+import logging
 from datetime import date
 from typing import Literal
 
-from fastapi import APIRouter, File, Form, HTTPException, UploadFile
+from fastapi import APIRouter, Form, HTTPException
+from fastapi.exceptions import RequestValidationError
+from fastapi.routing import APIRoute
+from langchain_core.exceptions import OutputParserException
 from openai import OpenAIError
-from PIL import Image
+from pydantic import ValidationError
+from starlette.responses import JSONResponse
 
 from agents.categories import COLORS
 from app import embeddings, search
-from app.routes.drafts import MAX_PHOTO, PHOTO_TYPES
 
-router = APIRouter(prefix="/api")
+logger = logging.getLogger(__name__)
+FIELD_LABELS = {
+    "item_name": "물품명", "lost_date": "분실 날짜", "place": "분실 위치",
+    "color": "색상", "special_notes": "특이사항",
+}
+
+
+class SearchRoute(APIRoute):
+    def get_route_handler(self):
+        handler = super().get_route_handler()
+
+        async def handle(request):
+            try:
+                return await handler(request)
+            except RequestValidationError as exc:
+                errors = exc.errors()
+                missing = any(error["type"] == "missing" for error in errors)
+                fields = {error["loc"][-1] for error in errors if error["loc"]}
+                labels = ", ".join(label for field, label in FIELD_LABELS.items() if field in fields)
+                message = "필수 검색 항목을 입력해 주세요." if missing else "검색 입력 형식이 올바르지 않습니다."
+                if labels:
+                    message = f"{message} 확인 항목: {labels}"
+                return JSONResponse(status_code=422, content={"detail": message})
+            except HTTPException as exc:
+                if exc.status_code == 400:
+                    return JSONResponse(status_code=400, content={"detail": "검색 입력을 읽을 수 없습니다. 다시 입력해 주세요."})
+                raise
+            except Exception as exc:
+                logger.error("검색 처리 중 서버 오류 (%s)", type(exc).__name__)
+                return JSONResponse(status_code=500, content={"detail": "서버 오류로 검색을 완료하지 못했습니다. 다시 시도해 주세요."})
+
+        return handle
+
+
+router = APIRouter(prefix="/api", route_class=SearchRoute)
 
 
 @router.post("/search")
 def find_lost_item(item_name: str = Form(...), lost_date: date = Form(...), place: str = Form(...),
-                   color: Literal[tuple(COLORS)] = Form(...),
-                   photo: UploadFile | None = File(None)):
-    item_name, place = embeddings.normalize(item_name), embeddings.normalize(place)
-    if not item_name or not place:
-        raise HTTPException(422, "물품명과 분실 위치를 입력해 주세요.")
-    image = None
-    if photo and photo.filename:
-        data = photo.file.read(MAX_PHOTO + 1)
-        if len(data) > MAX_PHOTO:
-            raise HTTPException(413, "사진은 10MB까지 올릴 수 있습니다.")
-        if data:
-            try:
-                with Image.open(io.BytesIO(data)) as source:
-                    if f".{source.format.lower()}" not in PHOTO_TYPES:
-                        raise ValueError("unsupported image")
-                    source.thumbnail((2048, 2048))
-                    # 픽셀만 복사해 사진 메타데이터를 제거한다.
-                    converted = Image.new("RGB", source.size)
-                    converted.paste(source.convert("RGB"))
-                    buffer = io.BytesIO()
-                    converted.save(buffer, "JPEG", quality=90)
-                    image = buffer.getvalue()
-            except (OSError, ValueError, Image.DecompressionBombError):
-                raise HTTPException(422, "지원되는 사진 파일을 첨부해 주세요.") from None
-        elif photo.filename != "blob" or photo.content_type != "application/octet-stream":
-            raise HTTPException(422, "첨부한 사진 파일이 비어 있습니다. 다른 사진을 선택해 주세요.")
+                   color: Literal[tuple(COLORS)] = Form(...), special_notes: str = Form(...)):
+    item_name = embeddings.normalize(item_name)
+    for field, value in (("item_name", item_name), ("place", place), ("special_notes", special_notes)):
+        if not embeddings.normalize(value):
+            raise HTTPException(422, f"필수 검색 항목을 입력해 주세요. 확인 항목: {FIELD_LABELS[field]}")
     try:
-        return search.search(item_name, lost_date, place, image, color=color)
-    except embeddings.EmbeddingError as exc:
-        raise HTTPException(503, str(exc)) from exc
-    except OpenAIError as exc:
-        raise HTTPException(503, "gpt-6-luna에서 검색 조건을 분석할 수 없습니다.") from exc
+        return search.search(item_name, color=color, special_notes=special_notes)
+    except search.ClassificationUnavailable:
+        raise HTTPException(422, "물품을 분류하지 못했습니다. 물품의 종류가 드러나도록 물품명을 입력해 주세요.") from None
+    except (OpenAIError, OutputParserException, ValidationError) as exc:
+        logger.warning("검색 물품 분류 모델 오류 (%s)", type(exc).__name__)
+        raise HTTPException(503, "물품 분류 서비스에 오류가 발생했습니다. 다시 시도해 주세요.") from None

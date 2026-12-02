@@ -26,10 +26,10 @@
         <select id="color" name="color" class="full" required>
           <option value="">색상 목록을 불러오는 중입니다.</option>
         </select>
-        <label for="photo">물품 사진 (선택)</label>
+        <label for="special-notes">특이사항<span class="req">*</span></label>
         <div class="full">
-          <input id="photo" type="file" name="photo" accept=".jpg,.jpeg,.png,.webp,.gif,.heic,.heif" aria-describedby="photo-hint">
-          <p id="photo-hint" class="hint">OpenAI에서 사진을 분석합니다. 개인정보가 보이는 부분은 가리고 첨부해 주세요. 최대 10MB</p>
+          <textarea id="special-notes" name="special_notes" required aria-describedby="notes-hint"></textarea>
+          <p id="notes-hint" class="hint">브랜드, 모델명, 재질, 형태, 로고, 장식, 흠집 등 물품을 구별할 수 있는 정보를 적어 주세요. 개인정보는 입력하지 마세요.</p>
         </div>
       </div>
       <div class="btn-wrap"><button class="krds-btn primary" id="search-button">검색</button></div>

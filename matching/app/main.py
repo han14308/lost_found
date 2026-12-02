@@ -1,4 +1,4 @@
-"""웹 서버. 실행(프로젝트 루트에서): .venv/bin/uvicorn app.main:app --port 8000  →  http://127.0.0.1:8000"""
+"""프로젝트 루트에서 uvicorn app.main:app을 실행하는 웹 서버."""
 import socket
 import subprocess
 import sys
@@ -11,7 +11,7 @@ from fastapi.staticfiles import StaticFiles
 
 from agents.graph import assemble, checkpoint_lifespan
 from app import jobs, storage
-from app.routes import drafts, notices, search
+from app.routes import drafts, eval as eval_routes, notices, search
 from mcp_server.client import MCP_HOST, MCP_PORT, MCP_URL
 
 
@@ -58,4 +58,5 @@ app = FastAPI(lifespan=lifespan)
 app.include_router(drafts.router)
 app.include_router(notices.router)
 app.include_router(search.router)
+app.include_router(eval_routes.router)
 app.mount("/", StaticFiles(directory="static", html=True))   # API 뒤에 정적 화면 연결
