@@ -3,6 +3,7 @@
 registration → classification_complete → privacy → approval
 소분류 에이전트의 대분류 불일치 → revision(공통 예산 1회) → registration
 최종 검증기는 기본 경로에서 제외하고 비교 실험에서만 명시적으로 활성화한다.
+assemble(major_review=True)는 대분류 → 대분류 전용 검증 → 소분류 실험 경로다.
 approval에서 담당자 결정을 기다린다(interrupt).
 승인 / 수정후승인 → 게시 → END; 수정요청 → registration(별도 상한); 폐기 → END.
 """
@@ -24,7 +25,12 @@ def after_approval(state):
     return {"revising": "registration", "revise_limit": "approval", "publish_retry": "approval"}.get(state["status"], "end")
 
 
-def assemble(checkpointer=None, *, enable_verification=False):
+def assemble(checkpointer=None, *, enable_verification=False, major_review=False):
+    if major_review:
+        if enable_verification:
+            raise ValueError("Choose either major-only review or legacy final verification")
+        from agents.major_review import assemble as assemble_major_review
+        return assemble_major_review(checkpointer, privacy=privacy, approval=approval, after_approval=after_approval)
     builder = StateGraph(NoticeState)
     for name, fn in [("registration", registration),
                      ("revision", reserve_revision), ("privacy", privacy), ("approval", approval)]:

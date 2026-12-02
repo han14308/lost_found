@@ -4,6 +4,8 @@ from typing import Annotated, TypedDict
 
 
 class NoticeState(TypedDict, total=False):
+    major_category: str                          # 독립 대분류 검증기의 후보 대분류
+    major_review_decision: str                    # pending / accept / mismatch / uncertain
     report: dict                                  # 신고서: date, place, finder_name, category_main, category_sub, memo, checks
     photo_path: str                               # 업로드한 사진 경로
     masked_photo_path: str | None                 # 등록 단계에서 마스킹 처리한 검증용 사진
@@ -13,7 +15,7 @@ class NoticeState(TypedDict, total=False):
     revision_pending: bool                       # 체크포인트에 예산을 먼저 기록한 뒤 재분류
     revision_target: str                          # major / minor / none
     classification_mismatch: bool                 # 소분류 판단에서 발견한 대분류 불일치
-    classification_status: str                    # pending / revising / unverified / verified / review_required
+    classification_status: str                    # pending / revising / unverified / major_verified / verified / review_required
     photo_desc: str                               # VLM 사진 판독 결과 (registration이 처음 한 번 채움)
     item: dict                                    # {"category", "sub_category", "item_name", "features": {항목: 값}}
     problems: list[str]                           # 검증에서 나온 불일치

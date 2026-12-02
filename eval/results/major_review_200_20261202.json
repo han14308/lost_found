@@ -1,0 +1,74 @@
+{
+  "items": 200,
+  "independent_metrics_match": true,
+  "loop_and_role_checks_passed": true,
+  "fully_classified": 184,
+  "stopped_for_human_review": 16,
+  "major_candidate_before_review": {
+    "correct": 156,
+    "items": 200,
+    "classes": 19,
+    "accuracy": 0.78,
+    "macro_f1": 0.7229930893038761
+  },
+  "major_candidate_after_review": {
+    "correct": 155,
+    "items": 200,
+    "classes": 19,
+    "accuracy": 0.775,
+    "macro_f1": 0.7223393594136628
+  },
+  "major_decision_abstentions_count_as_wrong": {
+    "correct": 148,
+    "items": 200,
+    "classes": 19,
+    "accuracy": 0.74,
+    "macro_f1": 0.720717804323443
+  },
+  "major_category_changes": {
+    "correct_to_wrong": 2,
+    "wrong_to_correct": 1,
+    "wrong_to_wrong": 1
+  },
+  "new_classification_model_calls": {
+    "major": 209,
+    "major_review": 209,
+    "minor": 184
+  },
+  "baseline_no_final_verifier_classification_model_calls": 410,
+  "call_scope": "Excludes shared photo description and network transport retries. Baseline calls counted up to first final-verifier entry.",
+  "sub_category": {
+    "correct": 128,
+    "items": 200,
+    "classes": 55,
+    "accuracy": 0.64,
+    "macro_f1": 0.6421133352684155
+  },
+  "baseline": {
+    "joint": {
+      "major": {
+        "accuracy": 0.785,
+        "macro_f1": 0.7323634530435823
+      },
+      "joint": {
+        "accuracy": 0.685,
+        "macro_f1": 0.6539177489177489
+      }
+    },
+    "hierarchical": {
+      "major": {
+        "accuracy": 0.81,
+        "macro_f1": 0.7585610441626842
+      },
+      "joint": {
+        "accuracy": 0.7,
+        "macro_f1": 0.6715326681636843
+      }
+    }
+  },
+  "comparison_note": "Same images, frozen gold, photo descriptions and model. Fresh routing and changed specialist prompts; one run, not a pure verifier-only causal estimate.",
+  "errors": 0,
+  "fresh_classification": true,
+  "major_acc_includes_proposed_category_for_review_required": true,
+  "control": "Existing no-final-verifier hierarchical run on the same photos; routing and pure-minor prompts were rerun, so differences include run variability and prompt changes."
+}
