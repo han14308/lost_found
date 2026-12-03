@@ -53,6 +53,7 @@ CREATE VIEW IF NOT EXISTS registry_notices AS SELECT * FROM notices;
 PUBLIC_FIELDS = ("notice_id", "item_name", "category", "sub_category", "color", "date",
                  "place", "org", "tel", "features", "content", "prepare", "photo", "owner")
 SEARCH_FIELDS = ("notice_id", "item_name", "category", "sub_category", "color", "date", "place", "org", "features", "photo")
+LEGACY_CARD_SUBCATEGORIES = ("신용(체크)카드", "일반카드", "교통카드")
 PUBLIC_NOTES = re.compile(r"(?:^|수령하시기 바랍니다\.\s*)특이사항\s*[:：]\s*(.*)$")
 
 
@@ -95,6 +96,8 @@ def dump(payload):
 def classification(category, sub_category):
     main_key, sub_key = embeddings.label_key(category), embeddings.label_key(sub_category)
     major = next((c for c in CATEGORIES if embeddings.label_key(c) == main_key), None)
+    if major == "카드" and sub_key in {embeddings.label_key(s) for s in LEGACY_CARD_SUBCATEGORIES}:
+        return major, "카드"
     minors = CATEGORIES[major] if major else {sub for subs in CATEGORIES.values() for sub in subs}
     minor = next((s for s in minors if embeddings.label_key(s) == sub_key), None)
     return major, minor
@@ -252,6 +255,8 @@ def get_public_notice(notice_id):
 
 def public_summary(notice):
     result = {key: notice[key] for key in SEARCH_FIELDS if key in notice}
+    if notice.get("category") == "카드" and notice.get("sub_category") in LEGACY_CARD_SUBCATEGORIES:
+        result["sub_category"] = "카드"
     for key in ("item_name", "place", "org"):
         result[key] = public_label(notice.get(key))
     result["features"] = embeddings.public_features(notice.get("features", {}))
@@ -265,12 +270,15 @@ def list_public_notices():
 
 
 def find_candidates(category, sub_category, color):
+    subcategories = [sub_category]
+    if category == "카드" and sub_category == "카드":
+        subcategories.extend(LEGACY_CARD_SUBCATEGORIES)
     with connect() as db:
-        rows = execute(db, """
+        rows = execute(db, f"""
             SELECT payload FROM registry_notices
-            WHERE category = ? AND sub_category = ? AND color = ?
+            WHERE category = ? AND sub_category IN ({','.join('?' for _ in subcategories)}) AND color = ?
             ORDER BY notice_id
-            """, (category, sub_category, color))
+            """, (category, *subcategories, color))
         candidates = []
         for row in rows:
             notice = json.loads(row["payload"])

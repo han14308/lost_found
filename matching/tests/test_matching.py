@@ -36,6 +36,19 @@ def notice(notes="없음", **fields):
 
 
 class MatchingTests(unittest.TestCase):
+    def test_merged_card_search_preserves_legacy_records(self):
+        self.seed({
+            "card-old": notice(category="카드", sub_category="신용(체크)카드"),
+            "card-new": notice(category="카드", sub_category="카드"),
+            "card-other": notice(category="카드", sub_category="기타카드"),
+        })
+        with storage.connect(write=True) as db:
+            db.execute("UPDATE notices SET sub_category=? WHERE notice_id=?", ("신용(체크)카드", "card-old"))
+        candidates=storage.find_candidates("카드", "카드", BLACK)
+        self.assertEqual({r[0]['notice_id'] for r in candidates},{"card-old","card-new"})
+        self.assertTrue(all(r[0]['sub_category']=="카드" for r in candidates))
+        self.assertEqual(storage.classification("카드", "교통카드"),("카드","카드"))
+
     def setUp(self):
         self.enterContext(patch.dict("os.environ", {"DATABASE_URL": ""}))
         self.enterContext(tracing_context(enabled=False))

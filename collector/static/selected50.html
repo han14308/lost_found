@@ -1,0 +1,57 @@
+<!doctype html>
+<html lang="ko">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#152541">
+  <meta name="description" content="선별한 50개 물품 사진을 확인하고 재질과 형태가 분리된 라벨을 수정·저장하는 검수 화면입니다.">
+  <title>선별 50개 · 사진과 라벨 검수</title>
+  <link rel="stylesheet" href="/assets/styles.css?v=8">
+  <script src="/assets/app.js?v=8" defer></script>
+</head>
+<body class="selected-catalog">
+  <a class="skip-link" href="#browse">물품 목록으로 이동</a>
+  <header class="site-header">
+    <div class="shell header-inner">
+      <a class="brand" href="/" aria-label="선별 50개 검수 홈">
+        <span class="brand-mark" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none"><path d="M5 9V5h4M15 5h4v4M19 15v4h-4M9 19H5v-4" stroke="currentColor" stroke-width="2" stroke-linecap="round"/><circle cx="12" cy="12" r="3" fill="currentColor"/></svg></span>
+        <span>선별 50개 검수</span>
+      </a>
+      <nav aria-label="주 메뉴"><a href="http://127.0.0.1:8001/">전체 데이터셋</a><a href="/download/annotations.json" download>라벨 JSON 다운로드</a></nav>
+    </div>
+  </header>
+
+  <main class="shell">
+    <section class="hero" aria-labelledby="page-title">
+      <div class="hero-copy"><p class="eyebrow">SELECTED 50 PHOTOS</p><h1 id="page-title">선별한 50개 사진을<br><em>확인하고</em> 수정하세요.</h1><p class="hero-description">재질·형태는 사진을 다시 확인해 분리했습니다.<br>기존 검수 상태를 함께 표시합니다.</p></div>
+      <div class="archive-summary"><p class="summary-label">선별된 물품 사진</p><p class="summary-number"><span id="archive-total">—</span><span class="summary-unit">건</span></p><p class="summary-footnote" id="archive-updated">등록 정보를 불러오는 중</p></div>
+    </section>
+
+    <section class="browse" id="browse" aria-labelledby="browse-title">
+      <div class="search-panel">
+        <form id="search-form" role="search">
+          <label class="sr-only" for="search-input">물품명, 장소 또는 관리번호 검색</label>
+          <div class="search-field"><svg aria-hidden="true" viewBox="0 0 24 24" fill="none"><circle cx="10.5" cy="10.5" r="6.5" stroke="currentColor" stroke-width="1.8"/><path d="m16 16 4.5 4.5" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/></svg><input id="search-input" type="search" placeholder="물품명·장소·관리번호" maxlength="200" autocomplete="off"><button class="search-button" type="submit">검색</button></div>
+        </form>
+        <div class="category-heading"><span>물품 분류</span><button type="button" id="reset-filters" class="text-button" hidden>검색 조건 초기화</button></div>
+        <div class="category-list" id="category-list" role="group" aria-label="물품 분류 필터"><button class="category-chip active" type="button" data-category="" aria-pressed="true">전체</button></div>
+        <p class="category-hint">옆으로 넘겨 다른 분류를 확인하세요</p>
+        <div class="review-filter-panel"><div class="review-filter-heading"><span>검수 상태</span><span id="review-stats-note" aria-live="polite">검수 현황을 불러오는 중</span></div><div class="review-filters" id="review-filters" role="group" aria-label="검수 상태 필터"><button type="button" class="review-filter active" data-status="" aria-pressed="true">전체 <span>—</span></button><button type="button" class="review-filter" data-status="pending" aria-pressed="false">미작성 <span>—</span></button><button type="button" class="review-filter" data-status="draft" aria-pressed="false">초안 <span>—</span></button><button type="button" class="review-filter" data-status="reviewed" aria-pressed="false">검수 완료 <span>—</span></button></div></div>
+      </div>
+
+      <div class="results-heading"><div><h2 id="browse-title">전체 물품 <span id="result-count">—</span></h2><p id="result-context">사진을 선택하면 자세한 정보를 볼 수 있어요.</p></div><div class="sort-field"><label class="sr-only" for="sort-select">물품 정렬</label><select id="sort-select"><option value="newest">습득일 최신순</option><option value="oldest">습득일 오래된순</option><option value="name">물품명순</option></select></div></div>
+
+      <p class="sr-only" id="live-status" aria-live="polite" aria-atomic="true"></p>
+      <div id="results-grid" class="results-grid" aria-busy="true" aria-label="습득물 목록"></div>
+      <div class="state-panel" id="results-state" hidden><span class="state-symbol" aria-hidden="true">⌕</span><h3 id="state-title"></h3><p id="state-description"></p><button class="primary-button" id="state-action" type="button" hidden>다시 시도</button></div>
+
+      <nav class="pagination" id="pagination" aria-label="물품 목록 페이지" hidden><button id="previous-page" type="button">이전 페이지</button><span class="page-position" id="page-position"></span><button id="next-page" type="button">다음 페이지</button></nav>
+    </section>
+  </main>
+
+  <footer class="site-footer"><div class="shell footer-inner"><span class="footer-brand">선별 50개 검수</span><p>경찰청 공공데이터 · 사용자 제공 사진<br>선별한 사진의 라벨을 확인하고 수정한 내용은 JSON으로 내려받으세요.</p><a href="#page-title">맨 위로</a></div></footer>
+
+  <dialog id="item-dialog" class="item-dialog" aria-labelledby="dialog-title"><div class="dialog-header"><span class="dialog-kicker">사진 검수 및 상세 정보</span><button id="close-dialog" class="close-button" type="button" aria-label="상세 정보 닫기"><svg aria-hidden="true" viewBox="0 0 24 24"><path d="m6 6 12 12M18 6 6 18" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round"/></svg></button></div><div id="dialog-content" class="dialog-content"></div></dialog>
+  <dialog id="discard-dialog" class="discard-dialog" aria-labelledby="discard-title" aria-describedby="discard-description"><h2 id="discard-title">저장하지 않은 변경 내용이 있어요</h2><p id="discard-description">이동하면 작성 중인 내용이 사라집니다.</p><div class="discard-actions"><button id="keep-editing" type="button" class="primary-button">계속 편집</button><button id="discard-changes" type="button" class="secondary-button">변경 내용 버리기</button></div></dialog>
+</body>
+</html>

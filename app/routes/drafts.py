@@ -1,6 +1,7 @@
 """습득물 공고 초안 API: 등록(대기열) → 상태 조회 → 담당자 결정."""
 import io
 import uuid
+import threading
 from pathlib import Path
 from typing import Literal
 
@@ -16,6 +17,7 @@ from app import jobs
 from mcp_server.client import mask_name
 
 router = APIRouter(prefix="/api")
+DECISION_LOCK = threading.RLock()
 UPLOADS = Path("uploads")
 register_heif_opener()                            # Pillow가 아이폰 HEIC 사진을 열 수 있게
 PHOTO_TYPES = {".jpg", ".jpeg", ".png", ".webp", ".gif", ".heic", ".heif"}   # HEIC는 아래에서 JPG로 바꿔 저장
@@ -104,6 +106,11 @@ class Decision(BaseModel):
 
 @router.post("/drafts/{thread_id}/decision")
 def decide(thread_id: str, d: Decision):
+    with DECISION_LOCK:
+        return _decide(thread_id, d)
+
+
+def _decide(thread_id: str, d: Decision):
     job = jobs.JOBS.get(thread_id)
     if not job or job["status"] != "waiting_approval":           # 두 번 누르기 방지
         raise HTTPException(409, "승인 대기 중인 작업이 아닙니다.")
@@ -111,4 +118,5 @@ def decide(thread_id: str, d: Decision):
         raise HTTPException(422, "수정 요청에는 코멘트가 필요합니다.")
     jobs.add_history(thread_id, {"draft_before": job.get("draft"), **d.model_dump()})   # 무엇을 고쳤는지 데이터셋에 남김
     jobs.submit(thread_id, Command(resume=d.model_dump())) # 위에서 받은 json으로 결정
+    jobs.update(thread_id, review_edit=None)
     return {"thread_id": thread_id, "status": "queued"}

@@ -1,4 +1,4 @@
-"""Real graph tests for the default no-verifier path, with no network or DB."""
+"""Real graph tests for the explicit no-verifier path, with no network or DB."""
 import unittest
 from langgraph.types import Command
 from tests import test_bounded_classification as fixtures
@@ -10,7 +10,7 @@ class NoFinalVerificationTests(unittest.TestCase):
         self.fx = fixtures.BoundedClassificationTests()
         self.addCleanup(self.fx.doCleanups)
         self.fx.setUp()
-        self.flow = graph.assemble(self.fx.saver)
+        self.flow = graph.assemble(self.fx.saver, enable_verification=False)
         self.assertNotIn('verification', self.flow.get_graph().nodes)
 
     def run_flow(self, **extra):
@@ -23,7 +23,7 @@ class NoFinalVerificationTests(unittest.TestCase):
         self.assertFalse(any(h['to_agent'] == 'verification_agent' for h in out['handoffs']))
         return out
 
-    def test_default_skips_verifier_and_still_waits_for_human(self):
+    def test_explicit_disable_skips_verifier_and_still_waits_for_human(self):
         out = self.run_flow(to_check=['stale verifier output'])
         self.assertEqual(self.fx.calls(), (1, 1, 0))
         self.assertEqual(out['classification_status'], 'unverified')
@@ -61,7 +61,7 @@ class NoFinalVerificationTests(unittest.TestCase):
         self.fx.classifier.specialists['카드'].invoke.return_value = self.fx.result('카드', True)
         out = self.flow.invoke(self.fx.initial, self.fx.config, interrupt_after=['revision'])
         self.assertEqual(out['revision_count'], 1)
-        out = graph.assemble(self.fx.saver).invoke(None, self.fx.config)
+        out = graph.assemble(self.fx.saver, enable_verification=False).invoke(None, self.fx.config)
         self.assertIn('__interrupt__', out)
         self.assertEqual(self.fx.calls(), (2, 2, 0))
         self.assertEqual(out['revision_count'], 1)

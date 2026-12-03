@@ -8,7 +8,7 @@ import httpx
 from fastapi import FastAPI
 from fastapi.staticfiles import StaticFiles
 
-from app.routes import drafts, eval as eval_routes, notices, lost_reports, search
+from app.routes import batches, drafts, eval as eval_routes, notices, lost_reports, search
 from app import intake_store
 from mcp_server.client import MCP_URL
 
@@ -43,6 +43,7 @@ async def lifespan(app):
 
 app = FastAPI(lifespan=lifespan)
 app.include_router(drafts.router)
+app.include_router(batches.router)
 app.include_router(notices.router)
 app.include_router(lost_reports.router)
 app.include_router(search.router)

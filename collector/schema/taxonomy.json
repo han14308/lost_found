@@ -1,0 +1,298 @@
+{
+  "version": "4.0",
+  "source": {
+    "path": "agents/categories.py",
+    "sha256": "2ef5f16be135d96330f4638bccd04bebfe5c6dc98420c6fa3555707ed5424122",
+    "extraction": "AST literal constants only",
+    "item_shape": "team-common-eight-fields",
+    "scope": "CATEGORIES and COLORS; fields approved by user"
+  },
+  "categories": [
+    {
+      "major_name": "가방",
+      "minors": [
+        {
+          "minor_name": "가방"
+        }
+      ]
+    },
+    {
+      "major_name": "귀금속",
+      "minors": [
+        {
+          "minor_name": "반지"
+        },
+        {
+          "minor_name": "목걸이"
+        },
+        {
+          "minor_name": "귀걸이"
+        },
+        {
+          "minor_name": "팔찌"
+        },
+        {
+          "minor_name": "기타"
+        }
+      ]
+    },
+    {
+      "major_name": "시계",
+      "minors": [
+        {
+          "minor_name": "일반시계"
+        },
+        {
+          "minor_name": "스마트워치"
+        }
+      ]
+    },
+    {
+      "major_name": "도서용품",
+      "minors": [
+        {
+          "minor_name": "학습서적"
+        },
+        {
+          "minor_name": "소설"
+        },
+        {
+          "minor_name": "컴퓨터서적"
+        },
+        {
+          "minor_name": "만화책"
+        },
+        {
+          "minor_name": "기타서적"
+        }
+      ]
+    },
+    {
+      "major_name": "서류",
+      "minors": [
+        {
+          "minor_name": "서류"
+        },
+        {
+          "minor_name": "통장"
+        },
+        {
+          "minor_name": "기타서류"
+        }
+      ]
+    },
+    {
+      "major_name": "산업용품",
+      "minors": [
+        {
+          "minor_name": "기타물품"
+        }
+      ]
+    },
+    {
+      "major_name": "쇼핑백",
+      "minors": [
+        {
+          "minor_name": "쇼핑백"
+        }
+      ]
+    },
+    {
+      "major_name": "스포츠용품",
+      "minors": [
+        {
+          "minor_name": "스포츠용품"
+        }
+      ]
+    },
+    {
+      "major_name": "악기",
+      "minors": [
+        {
+          "minor_name": "건반악기"
+        },
+        {
+          "minor_name": "관악기"
+        },
+        {
+          "minor_name": "타악기"
+        },
+        {
+          "minor_name": "현악기"
+        },
+        {
+          "minor_name": "기타악기"
+        }
+      ]
+    },
+    {
+      "major_name": "유가증권",
+      "minors": [
+        {
+          "minor_name": "어음"
+        },
+        {
+          "minor_name": "상품권"
+        },
+        {
+          "minor_name": "채권"
+        },
+        {
+          "minor_name": "기타"
+        }
+      ]
+    },
+    {
+      "major_name": "의류",
+      "minors": [
+        {
+          "minor_name": "일반의류"
+        },
+        {
+          "minor_name": "모자"
+        },
+        {
+          "minor_name": "신발"
+        }
+      ]
+    },
+    {
+      "major_name": "자동차",
+      "minors": [
+        {
+          "minor_name": "자동차열쇠"
+        },
+        {
+          "minor_name": "네비게이션"
+        },
+        {
+          "minor_name": "자동차번호판"
+        },
+        {
+          "minor_name": "임시번호판"
+        },
+        {
+          "minor_name": "자동차 헬멧"
+        },
+        {
+          "minor_name": "기타용품"
+        }
+      ]
+    },
+    {
+      "major_name": "전자기기",
+      "minors": [
+        {
+          "minor_name": "태블릿"
+        },
+        {
+          "minor_name": "무선이어폰"
+        },
+        {
+          "minor_name": "카메라"
+        },
+        {
+          "minor_name": "기타용품"
+        }
+      ]
+    },
+    {
+      "major_name": "지갑",
+      "minors": [
+        {
+          "minor_name": "지갑"
+        }
+      ]
+    },
+    {
+      "major_name": "증명서",
+      "minors": [
+        {
+          "minor_name": "신분증"
+        },
+        {
+          "minor_name": "면허증"
+        },
+        {
+          "minor_name": "여권"
+        },
+        {
+          "minor_name": "기타"
+        }
+      ]
+    },
+    {
+      "major_name": "컴퓨터",
+      "minors": [
+        {
+          "minor_name": "노트북"
+        },
+        {
+          "minor_name": "데스크톱"
+        },
+        {
+          "minor_name": "기타"
+        }
+      ]
+    },
+    {
+      "major_name": "카드",
+      "minors": [
+        {
+          "minor_name": "카드"
+        },
+        {
+          "minor_name": "기타카드"
+        }
+      ]
+    },
+    {
+      "major_name": "현금",
+      "minors": [
+        {
+          "minor_name": "현금"
+        },
+        {
+          "minor_name": "수표"
+        },
+        {
+          "minor_name": "외화"
+        },
+        {
+          "minor_name": "기타"
+        }
+      ]
+    },
+    {
+      "major_name": "휴대폰",
+      "minors": [
+        {
+          "minor_name": "휴대폰"
+        },
+        {
+          "minor_name": "기타통신기기"
+        }
+      ]
+    },
+    {
+      "major_name": "기타물품",
+      "minors": [
+        {
+          "minor_name": "안경"
+        },
+        {
+          "minor_name": "선글라스"
+        },
+        {
+          "minor_name": "우산"
+        },
+        {
+          "minor_name": "매장문화재"
+        },
+        {
+          "minor_name": "기타"
+        }
+      ]
+    }
+  ]
+}

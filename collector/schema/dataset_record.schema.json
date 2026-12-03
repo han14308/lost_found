@@ -1,0 +1,178 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "사진 데이터셋 레코드 v3.0.0",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "dataset_version",
+    "asset_id",
+    "catalog_id",
+    "image_path",
+    "sha256",
+    "width",
+    "height",
+    "sources",
+    "annotation_status",
+    "visual_annotation",
+    "annotation_schema_version",
+    "review_metadata",
+    "schema_compatible",
+    "schema_issue"
+  ],
+  "properties": {
+    "dataset_version": {
+      "const": "3.0.0"
+    },
+    "asset_id": {
+      "type": "string",
+      "pattern": "^sha256:[0-9a-f]{64}$"
+    },
+    "catalog_id": {
+      "type": "integer",
+      "minimum": 1
+    },
+    "image_path": {
+      "type": "string",
+      "pattern": "^images/[^/\\\\]+$"
+    },
+    "sha256": {
+      "type": "string",
+      "pattern": "^[0-9a-f]{64}$"
+    },
+    "width": {
+      "type": "integer",
+      "minimum": 2
+    },
+    "height": {
+      "type": "integer",
+      "minimum": 2
+    },
+    "sources": {
+      "type": "array",
+      "minItems": 1,
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "type",
+          "source_record_id",
+          "original_filename",
+          "archive_sha256",
+          "original_image_sha256",
+          "source_metadata"
+        ],
+        "properties": {
+          "type": {
+            "enum": [
+              "police_api",
+              "uploaded_zip"
+            ]
+          },
+          "source_record_id": {
+            "type": "string",
+            "minLength": 1
+          },
+          "original_filename": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "archive_sha256": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "pattern": "^[0-9a-f]{64}$"
+          },
+          "original_image_sha256": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "pattern": "^[0-9a-f]{64}$"
+          },
+          "source_metadata": {
+            "type": "object"
+          }
+        }
+      }
+    },
+    "annotation_status": {
+      "enum": [
+        "pending",
+        "draft",
+        "reviewed"
+      ]
+    },
+    "visual_annotation": {
+      "anyOf": [
+        {
+          "type": "null"
+        },
+        {
+          "$ref": "draft_annotation.schema.json"
+        }
+      ]
+    },
+    "annotation_schema_version": {
+      "const": "4.0"
+    },
+    "review_metadata": {
+      "type": "object"
+    },
+    "schema_compatible": {
+      "type": "boolean"
+    },
+    "schema_issue": {
+      "type": [
+        "string",
+        "null"
+      ]
+    }
+  },
+  "allOf": [
+    {
+      "if": {
+        "properties": {
+          "annotation_status": {
+            "const": "pending"
+          }
+        }
+      },
+      "then": {
+        "properties": {
+          "visual_annotation": {
+            "type": "null"
+          }
+        }
+      },
+      "else": {
+        "properties": {
+          "visual_annotation": {
+            "type": "object"
+          }
+        }
+      }
+    },
+    {
+      "if": {
+        "properties": {
+          "annotation_status": {
+            "const": "reviewed"
+          }
+        }
+      },
+      "then": {
+        "properties": {
+          "visual_annotation": {
+            "$ref": "visual_annotation.schema.json"
+          },
+          "schema_compatible": {
+            "const": true
+          }
+        }
+      }
+    }
+  ]
+}

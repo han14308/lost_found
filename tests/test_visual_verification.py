@@ -41,13 +41,13 @@ class VisualVerificationTests(unittest.TestCase):
             result=nodes.verification(self.state)
         state={**self.state,**result}
         self.assertEqual(after_verification(state),'revision')
-        extract=nodes.Extract(category='컴퓨터',sub_category='LG노트북',item_name='LG 노트북',color=nodes.COLORS[0],features=[])
+        extract=nodes.Extract(category='컴퓨터',sub_category='노트북',item_name='LG 노트북',color=nodes.COLORS[0],features=[])
         with patch.object(nodes.classifier,'classify',return_value=(extract,'컴퓨터',[])) as invoke, patch.object(nodes,'describe_photo') as describe:
             registered=nodes.registration(state)
         self.assertIn('닫힌 노트북',invoke.call_args.args[0][0]['text'])
         self.assertNotIn('헤드폰으로 보임',invoke.call_args.args[0][0]['text'])
         describe.assert_not_called()
-        self.assertEqual(registered['item']['sub_category'],'LG노트북')
+        self.assertEqual(registered['item']['sub_category'],'노트북')
 
     def test_missing_masked_file_does_not_fall_back_to_original(self):
         self.photo.unlink()
