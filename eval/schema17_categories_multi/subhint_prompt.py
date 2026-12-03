@@ -1,7 +1,7 @@
 """User-provided hints adapted to the 17-major / 86-minor evaluation taxonomy.
 
-This is a separate, not-yet-evaluated prompt variant. The baseline runner and
-its exact category-list + MULTI_RULE prompt remain unchanged.
+Used by run.py for major-only classification. The category-list + MULTI_RULE
+baseline prompt remains in major_schema17_categories_multi.py.
 """
 import json
 from major_schema17_categories_multi import CATEGORIES, MULTI_RULE
