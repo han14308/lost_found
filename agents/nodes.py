@@ -11,8 +11,9 @@ from langchain_openai import ChatOpenAI
 from langgraph.types import interrupt
 from pydantic import BaseModel, Field
 
-from agents.categories import (ALWAYS_PRIVATE, ALWAYS_VERIFY, CATEGORIES, COLORS, MODEL_CATEGORIES, NAME_EXAMPLES,
-                               handover_for, notice_text, template_for, color_label)
+from agents.categories import (ALWAYS_PRIVATE, ALWAYS_VERIFY, CATEGORIES, COLORS, MODEL_CATEGORIES, MULTI_RULE,
+                               SUB_HINTS,
+                               NAME_EXAMPLES, color_label, handover_for, notice_text, template_for)
 from agents.state import handoff
 from mcp_server.client import call_tool, mask, mask_name
 from ocr.mask import mask_photo
@@ -26,12 +27,14 @@ UNKNOWN = "확인 불가"
 
 
 # ---- 사진 판독 (VLM): 같은 모델·같은 API 키에 이미지를 함께 보낸다 ----
-VLM_PROMPT = ("습득물 사진 판독 담당입니다. 사진에 실제로 보이는 것만 짧은 문장으로 적으세요: "
-              "물품 종류, 색상, 브랜드·로고, 재질·형태, 크기 짐작, 흠집·스티커·글자 같은 특이점. "
+VLM_PROMPT = ("습득물 사진 판독 담당입니다. 사진에 실제로 보이는 것만 짧은 문장으로 적으세요.\n"
+              "첫 줄은 '종류: 대분류 > 소분류 (실제 물품 이름)' 한 줄로, 아래 분류 목록에서 가장 가까운 것을 고르세요. "
+              "모양이 애매하면 후보 2개까지 쓰세요. 그다음 색상(물품 본체 색, 케이스·포장 비닐·배경 제외), 브랜드·로고, "
+              "재질·형태, 크기 짐작, 흠집·스티커·글자 같은 특이점을 적으세요.\n"
               "보이지 않는 것은 짐작하지 마세요. 사람 이름·카드번호 같은 글자가 보이면 '식별 정보 있음'이라고만 쓰세요.\n"
-              "전자기기(휴대폰·이어폰·헤드폰·태블릿·노트북·시계·카메라 등)는 색·재질로만 설명하지 말고, "
-              "디자인 특징(이어컵·헤드밴드 모양, 카메라 배치, 버튼·크라운, 로고)으로 제조사와 정확한 모델명을 최대한 특정하세요. "
-              "형식: '모델 추정: 제조사 모델명 (근거: ...)'. 확신이 없으면 후보 1~2개와 근거를 쓰세요.")
+              "종류가 휴대폰·태블릿·노트북·이어폰·스마트워치로 확실할 때만 카메라 배치·로고·버튼으로 제조사와 모델명을 특정하세요. "
+              "형식: '모델 추정: 제조사 모델명 (근거: ...)'. 종류가 확실하지 않으면 모델을 추정하지 마세요.\n"
+              f"{MULTI_RULE}\n분류 목록: {CATEGORIES}\n헷갈리는 분류의 뜻: {SUB_HINTS}")
 
 
 def describe_photo(photo_path: str | None) -> tuple[str, str | None]:
@@ -79,6 +82,10 @@ class Extract(BaseModel):
     item_name: str = Field(description=f"'[브랜드·모델] [종류]' 모양의 짧은 물품명. 색상은 넣지 않음. 예: {NAME_EXAMPLES}")
     color: Literal[tuple(COLORS)] = Field(description="물품의 대표 색 하나. 목록에서만 고름")
     features: list[Feature]
+    low_value: bool = Field(description="재산적 가치가 거의 없고 주인이 찾으러 올 가능성이 낮은 물품이면 true")
+    low_value_reason: str = Field(description="low_value가 true일 때 왜 가치가 없다고 봤는지 사진·메모 근거로 한 문장. 아니면 빈 문자열")
+    low_value_action: str = Field(description="low_value가 true일 때 담당자에게 권하는 처리 한 문장 "
+                                              "(예: 내용물이 없으면 폐기, 내용물 확인 후 내용물 기준으로 다시 등록). 아니면 빈 문자열")
 
 
 REG_PROMPT = ("습득물 등록 담당입니다. 아래 자료에 적힌 내용만 근거로 물품 분류와 특징을 뽑으세요. "
@@ -86,6 +93,15 @@ REG_PROMPT = ("습득물 등록 담당입니다. 아래 자료에 적힌 내용�
               f"분류별 템플릿 항목을 모두 채우고, 근거가 없는 항목은 '{UNKNOWN}'로 쓰세요. 지어내지 마세요.\n"
               f"{sorted(MODEL_CATEGORIES)}는 사진 판독의 '모델 추정'을 모델명에 쓰고, 물품명도 '제조사 모델명 종류'로 쓰세요 "
               "(예: 애플 에어팟 맥스 헤드폰). 색·재질만으로 이름 짓지 마세요.\n"
+              f"{MULTI_RULE} 분류·물품명·색상 모두 그 물품 기준입니다.\n"
+              "소분류 '기타'는 목록의 다른 소분류가 하나도 맞지 않을 때만 고르세요. "
+              "대분류 '기타물품'도 다른 대분류에 맞는 것이 없을 때만 고르세요. 사진 판독의 '종류'를 우선 따르세요.\n"
+              f"헷갈리는 분류의 뜻: {SUB_HINTS}\n"
+              "주인이 일부러 찾으러 오지 않을 만큼 가치가 없는 물품은 low_value로 표시하고 이유와 권장 처리를 쓰세요. "
+              "예: 매장 포장 봉투·종이 쇼핑백·판촉 주머니, 일회용 컵·빨대·용기, 영수증·전단·티켓 잔여물, 빈 상자·빈 병, "
+              "비닐우산·나무젓가락 같은 일회용품, 먹다 남은 음식. 목록에 없어도 같은 이유면 판단하세요. "
+              "단, 따로 돈 주고 사는 물품(브랜드 가방·에코백·텀블러), 내용물이 있다는 근거, 이름·사진 등 개인적 의미가 있어 보이면 "
+              "low_value가 아닙니다. 애매하면 false로 두세요.\n"
               f"분류(대분류: 소분류): {CATEGORIES}\n"
               f"템플릿: { {c: template_for(c) for c in CATEGORIES} }")
 reg_llm = llm.with_structured_output(Extract, method="function_calling")
@@ -103,11 +119,13 @@ def registration(state):
     report = state["report"]
     category = report.get("category_main") or r.category          # 담당자 선택이 우선
     sub = report.get("category_sub") or r.sub_category
-    if sub not in CATEGORIES[category]:                             # 목록에 없는 소분류는 버림
-        sub = ""
+    if sub not in CATEGORIES[category]:                             # 목록에 없는 소분류 → 그 대분류의 마지막('기타' 계열)
+        sub = CATEGORIES[category][-1]
     got = {f.name: f.value for f in r.features}
     features = {k: got.get(k) or UNKNOWN for k in template_for(category)}   # 템플릿 항목은 코드로 보장
-    item = {"category": category, "sub_category": sub, "item_name": r.item_name, "color": r.color, "features": features}
+    item = {"category": category, "sub_category": sub, "item_name": r.item_name, "color": r.color, "features": features,
+            "low_value_reason": (r.low_value_reason.strip() or "재산적 가치가 낮은 물품으로 보입니다.") if r.low_value else "",
+            "low_value_action": (r.low_value_action.strip() or "내용물이 없으면 폐기를 검토하세요.") if r.low_value else ""}
     return {"item": item, "photo_desc": state["photo_desc"], "photo_path": state.get("photo_path"),
             "handoffs": [handoff("registration_agent", "verification_agent", "추출 결과 검증")]}
 

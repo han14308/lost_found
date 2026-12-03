@@ -174,7 +174,7 @@ LangChain의 `with_structured_output()`이 자연어에서 값을 추출하고 L
 ```powershell
 uv pip install -r requirements.txt
 docker compose up -d --wait
-# env.example을 참고해 .env 설정
+# .env.example을 참고해 .env 설정
 .venv\Scripts\python.exe -m uvicorn app.kakao:app --host 127.0.0.1 --port 8001
 ```
 

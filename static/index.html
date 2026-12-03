@@ -56,6 +56,11 @@
   <section id="review" class="review" hidden>
     <h3>공고 초안 검토 <small id="rv-title" style="font-size:16px;font-weight:400;color:var(--sub)"></small></h3>
     <div class="path" id="rv-path"></div>
+    <div id="rv-low" class="toast err" role="alert" hidden>
+      <b>저가치 물품으로 판단됩니다.</b> <span id="rv-low-reason"></span>
+      <div style="margin-top:6px"><b>권장 처리:</b> <span id="rv-low-action"></span></div>
+      <label style="display:block;margin-top:8px"><input type="checkbox" id="rv-low-ok"> 확인했습니다. 그래도 공고로 게시합니다.</label>
+    </div>
     <div class="draft-text"><h4>상세내용 초안 <span class="agent-label">표준 문구 + 공개 특징</span></h4><p id="rv-content"></p></div>
     <div class="two-col">
       <div class="pcard human"><h4>담당자가 입력한 것</h4><div class="sub">등록할 때 적은 메모·체크 사항과 사진 판독 결과</div>
@@ -144,6 +149,8 @@ function openReview(id) {
   resetButtons();
   $("rv-title").textContent = j.place;
   $("rv-path").innerHTML = (j.path || []).map((p) => `<span>${esc(p)}</span>`).join(" → ") + (j.revisions ? ` <small>(수정 요청 ${j.revisions}회)</small>` : "");
+  const low = j.item?.low_value_reason || "";
+  $("rv-low").hidden = !low; $("rv-low-reason").textContent = low; $("rv-low-action").textContent = j.item?.low_value_action || "";$("rv-low-ok").checked = false;
   const n = d.notice, special = n.content.split("특이사항 : ")[1] || "";
   $("rv-content").innerHTML = esc(n.content.slice(0, n.content.length - special.length)) + `<mark>${esc(special)}</mark>`;
   $("rv-photo").innerHTML = j.photo_path ? `<img class="photo" style="height:220px;object-fit:contain" src="/api/drafts/${j.thread_id}/photo" alt="등록 사진 (개인정보 가림)">
@@ -182,7 +189,8 @@ function resetButtons() {                          // 다른 건을 열면 폐�
 }
 
 document.querySelectorAll("#review [data-act]").forEach((b) => b.onclick = async () => {
-  const body = { action: b.dataset.act, item_name: $("rv-name").value, color: $("rv-color").value, comment: $("rv-comment").value, public: {}, verify: {} };
+  const body = { action: b.dataset.act, item_name: $("rv-name").value, color: $("rv-color").value, comment: $("rv-comment").value, public: {}, verify: {},
+    low_value_ok: $("rv-low-ok").checked };
   const ks = $("rv-rows").querySelectorAll("[data-k]"), vs = $("rv-rows").querySelectorAll("[data-v]"), ls = $("rv-rows").querySelectorAll("[data-lv]");
   ks.forEach((k, i) => {
     if (!k.value.trim() || ls[i].value === "삭제") return;
@@ -190,6 +198,7 @@ document.querySelectorAll("#review [data-act]").forEach((b) => b.onclick = async
   });
   // 브라우저 확인창(confirm·alert)은 막혀 있으면 바로 '취소'가 돼 아무 일도 안 일어나므로 화면 안에서 묻고 알린다
   if (body.action === "수정요청" && !body.comment.trim()) return say("수정 요청 코멘트를 입력해주세요.");
+  if (body.action.includes("승인") && !$("rv-low").hidden && !body.low_value_ok) return say("저가치 물품 확인란에 체크해야 게시할 수 있습니다.");
   if (body.action === "폐기" && b.dataset.armed !== "1") {      // 첫 클릭: 한 번 더 눌러야 폐기
     b.dataset.armed = "1"; b.textContent = "한 번 더 누르면 폐기";
     clearTimeout(b.timer); b.timer = setTimeout(() => { b.dataset.armed = ""; b.textContent = "폐기"; }, 4000);
