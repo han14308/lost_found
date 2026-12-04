@@ -1,67 +1,43 @@
-"""분실자가 입력한 검색 조건을 검증한다."""
-import logging
+"""Forward the standalone search UI to the canonical search service."""
+import os
 from datetime import date
-from typing import Literal
 
-from fastapi import APIRouter, Form, HTTPException
-from fastapi.exceptions import RequestValidationError
-from fastapi.routing import APIRoute
-from langchain_core.exceptions import OutputParserException
-from openai import OpenAIError
-from pydantic import ValidationError
+import httpx
+from fastapi import APIRouter, Form
 from starlette.responses import JSONResponse
 
-from agents.categories import COLORS
-from app import embeddings, search
+from app.embeddings import normalize
 
-logger = logging.getLogger(__name__)
-FIELD_LABELS = {
-    "item_name": "물품명", "lost_date": "분실 날짜", "place": "분실 위치",
-    "color": "색상", "special_notes": "특이사항",
-}
+router = APIRouter(prefix="/api")
 
 
-class SearchRoute(APIRoute):
-    def get_route_handler(self):
-        handler = super().get_route_handler()
-
-        async def handle(request):
-            try:
-                return await handler(request)
-            except RequestValidationError as exc:
-                errors = exc.errors()
-                missing = any(error["type"] == "missing" for error in errors)
-                fields = {error["loc"][-1] for error in errors if error["loc"]}
-                labels = ", ".join(label for field, label in FIELD_LABELS.items() if field in fields)
-                message = "필수 검색 항목을 입력해 주세요." if missing else "검색 입력 형식이 올바르지 않습니다."
-                if labels:
-                    message = f"{message} 확인 항목: {labels}"
-                return JSONResponse(status_code=422, content={"detail": message})
-            except HTTPException as exc:
-                if exc.status_code == 400:
-                    return JSONResponse(status_code=400, content={"detail": "검색 입력을 읽을 수 없습니다. 다시 입력해 주세요."})
-                raise
-            except Exception as exc:
-                logger.error("검색 처리 중 서버 오류 (%s)", type(exc).__name__)
-                return JSONResponse(status_code=500, content={"detail": "서버 오류로 검색을 완료하지 못했습니다. 다시 시도해 주세요."})
-
-        return handle
+def request_root(method, path, **kwargs):
+    url = (os.getenv("ROOT_SEARCH_API_URL") or "http://127.0.0.1:8000").rstrip("/")
+    try:
+        response = httpx.request(method, url + path, timeout=httpx.Timeout(180, connect=5),
+                                 trust_env=False, follow_redirects=False, **kwargs)
+        if response.status_code in {200, 422}:
+            return JSONResponse(response.json(), status_code=response.status_code)
+    except (httpx.HTTPError, ValueError):
+        pass
+    return JSONResponse({"detail": "검색 서버에 연결할 수 없습니다. 잠시 후 다시 시도해주세요."}, status_code=503)
 
 
-router = APIRouter(prefix="/api", route_class=SearchRoute)
+@router.get("/search/colors")
+def search_colors():
+    return request_root("GET", "/api/categories")
 
 
 @router.post("/search")
-def find_lost_item(item_name: str = Form(...), lost_date: date = Form(...), place: str = Form(...),
-                   color: Literal[tuple(COLORS)] = Form(...), special_notes: str = Form(...)):
-    item_name = embeddings.normalize(item_name)
-    for field, value in (("item_name", item_name), ("place", place), ("special_notes", special_notes)):
-        if not embeddings.normalize(value):
-            raise HTTPException(422, f"필수 검색 항목을 입력해 주세요. 확인 항목: {FIELD_LABELS[field]}")
+def find_lost_item(item_name: str = Form(""), lost_date: str = Form(""), place: str = Form(""),
+                   color: str = Form(""), special_notes: str = Form("")):
     try:
-        return search.search(item_name, color=color, special_notes=special_notes)
-    except search.ClassificationUnavailable:
-        raise HTTPException(422, "물품을 분류하지 못했습니다. 물품의 종류가 드러나도록 물품명을 입력해 주세요.") from None
-    except (OpenAIError, OutputParserException, ValidationError) as exc:
-        logger.warning("검색 물품 분류 모델 오류 (%s)", type(exc).__name__)
-        raise HTTPException(503, "물품 분류 서비스에 오류가 발생했습니다. 다시 시도해 주세요.") from None
+        date.fromisoformat(lost_date)
+    except ValueError:
+        return JSONResponse({"detail": "분실 날짜의 입력 형식을 확인해주세요."}, status_code=422)
+    if not all(map(normalize, (item_name, place, color))) or len(special_notes) > 400:
+        return JSONResponse({"detail": "필수 검색 항목과 입력 형식을 확인해주세요."}, status_code=422)
+    return request_root("POST", "/api/search", data={
+        "item_name": item_name, "lost_date": lost_date, "place": place,
+        "color": color, "special_notes": special_notes,
+    })

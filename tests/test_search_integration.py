@@ -24,11 +24,12 @@ FIELDS = {"item_name": "지갑", "lost_date": "2026-11-29", "place": "강남역"
 
 class SearchContractTests(unittest.TestCase):
     def test_legacy_confirmed_report_is_searchable_without_changing_original(self):
-        fields = {"item_name": "지갑", "lost_at": "2026-11-29 저녁", "lost_place": "강남역", "color": "검은색"}
+        fields = {"item_name": "지갑", "lost_at": "2026-11-29 저녁", "lost_place": "강남역", "color": "검은색",
+                  "category": "카드", "sub_category": "일반카드"}
         state = {**new_state(), "stage": "submitted", "report_id": "L-000001", "fields": fields.copy()}
         with patch("app.intake_search.search", return_value={"mode":"text", "notices":[]}) as invoke:
             turn = search_turn(state, bot_id="test-bot", user_id="u")
-        invoke.assert_called_once_with("지갑", date(2026,11,29), "강남역", color="블랙(검정)색", special_notes="없음")
+        invoke.assert_called_once_with("지갑", date(2026,11,29), "강남역", color="블랙(검정)색")
         self.assertEqual(turn.state["fields"], fields)
         self.assertFalse(turn.submit)
 
@@ -65,7 +66,7 @@ class SearchContractTests(unittest.TestCase):
         self.assertEqual(turn.state, state)
         self.assertFalse(turn.submit)
         self.assertIn("접수는 저장", turn.answer["text"])
-        self.assertEqual(invoke.call_args.kwargs, {"color": FIELDS["color"], "special_notes": "없음"})
+        self.assertEqual(invoke.call_args.kwargs, {"color": FIELDS["color"]})
         self.assertNotIn("private detail", str(invoke.call_args))
 
 
@@ -85,7 +86,7 @@ class SearchDatabaseTests(unittest.TestCase):
         from mcp_server import lost_mcp
         with patch.object(lost_mcp, "DB_URL", self.target):
             lost_mcp.initialize()
-        classify = patch("app.search.classify_name", return_value=("지갑", None))
+        classify = patch("app.search.classify_name", return_value=("지갑", "카드지갑"))
         classify.start()
         self.addCleanup(classify.stop)
         self.search_api = self.enterContext(patch("app.intake_search.search", return_value={
@@ -116,13 +117,39 @@ class SearchDatabaseTests(unittest.TestCase):
             conn.execute("INSERT INTO lost_reports (draft_id,bot_id,user_id,fields) VALUES (%s,%s,%s,%s)",
                          (state["draft_id"],bot_id,user_id,Jsonb(state["fields"])))
 
-    def test_sql_matching_filters_order_and_private_data(self):
+    def test_sql_matching_preserves_date_and_place_without_color_or_category_filter(self):
         self.seed()
-        result = search.search("지갑", date(2026,11,29), "강남역", color=FIELDS["color"])
-        self.assertEqual([n["notice_id"] for n in result["notices"]], ["F-0002", "F-0001"])
+        with patch("app.search_vectors.vectors_for", side_effect=search.embeddings.EmbeddingError), \
+                patch("app.search_reranker.score_pairs", side_effect=RuntimeError):
+            result = search.search("테스트 물품", date(2026,11,29), "강남역", color=FIELDS["color"])
+        self.assertEqual([n["notice_id"] for n in result["notices"]], ["F-0001", "F-0002", "F-0005", "F-0006"])
         self.assertNotIn("secret", str(result))
         self.assertEqual(result["mode"], "text")
+        self.assertEqual(result["search_status"], "fallback")
         self.assertEqual(search.search("지갑", date(2026,12,1), "강남역", color=FIELDS["color"])["notices"], [])
+
+    def test_index_follows_notice_create_rename_move_and_delete(self):
+        notice_id = "F-LIVE"
+        with intake_store.connect() as conn:
+            conn.execute("""INSERT INTO notices (notice_id,category,item_name,color,found_date,place,org,content)
+                         VALUES (%s,'휴대폰','에어팟 프로 2','검정','2026-11-30','강남역','테스트 기관','내용')""",
+                         (notice_id,))
+        with patch("app.search_vectors.vectors_for", side_effect=search.embeddings.EmbeddingError), \
+                patch("app.search_reranker.score_pairs", return_value=[1]):
+            query = lambda: search.search("에어팟 프로 2", date(2026,11,29), "강남역", color=FIELDS["color"])["notices"]
+            self.assertEqual([n["notice_id"] for n in query()], [notice_id])
+            with intake_store.connect() as conn:
+                conn.execute("UPDATE notices SET item_name='장난감 자동차' WHERE notice_id=%s", (notice_id,))
+            self.assertEqual(query(), [])
+            with intake_store.connect() as conn:
+                conn.execute("UPDATE notices SET item_name='에어팟 프로 2', place='잠실역' WHERE notice_id=%s", (notice_id,))
+            self.assertEqual(query(), [])
+            with intake_store.connect() as conn:
+                conn.execute("UPDATE notices SET place='강남역' WHERE notice_id=%s", (notice_id,))
+            self.assertEqual([n["notice_id"] for n in query()], [notice_id])
+            with intake_store.connect() as conn:
+                conn.execute("DELETE FROM notices WHERE notice_id=%s", (notice_id,))
+            self.assertEqual(query(), [])
 
     def test_telegram_confirmed_search_does_not_duplicate_report(self):
         self.seed()

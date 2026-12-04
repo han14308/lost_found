@@ -26,11 +26,11 @@
         <select id="color" name="color" class="full" required>
           <option value="">색상 목록을 불러오는 중입니다.</option>
         </select>
-        <label for="special-notes">특이사항<span class="req">*</span></label>
-        <textarea id="special-notes" name="special_notes" class="full" rows="3" maxlength="400"
-          aria-describedby="search-help" placeholder="예) 모서리가 닳고 파란 키링이 달려 있어요. 특징이 없으면 '없음'을 입력하세요." required></textarea>
+        <label for="special-notes">특이사항</label>
+        <textarea id="special-notes" name="special_notes" class="full" maxlength="400"
+                  placeholder="예) 파란 키링이 달린 케이스"></textarea>
       </div>
-      <p id="search-help" class="hint">분류·색상이 같은 물품을 특이사항이 비슷한 순서로 찾습니다. 날짜·장소로 결과를 제한하지 않습니다. 이름·연락처·카드번호는 입력하지 마세요.</p>
+      <p id="search-help" class="hint">분실 날짜·장소를 기준으로 후보를 찾고 물품명·색상·특이사항을 함께 비교합니다. 이름·연락처·카드번호는 입력하지 마세요.</p>
       <div class="btn-wrap"><button class="krds-btn primary" id="search-button">검색</button></div>
     </div>
   </form>
@@ -39,6 +39,7 @@
     <h2 class="sec-tit" id="results-title">매칭 결과</h2>
     <p id="search-status" role="status"></p>
     <div id="matches" class="cards"></div>
+    <button type="button" id="more-matches" class="krds-btn" hidden>결과 더 보기</button>
   </section>
 
 

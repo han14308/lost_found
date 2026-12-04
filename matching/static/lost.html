@@ -28,7 +28,7 @@
         </select>
         <label for="special-notes">특이사항<span class="req">*</span></label>
         <div class="full">
-          <textarea id="special-notes" name="special_notes" required aria-describedby="notes-hint"></textarea>
+          <textarea id="special-notes" name="special_notes" maxlength="400" required aria-describedby="notes-hint"></textarea>
           <p id="notes-hint" class="hint">브랜드, 모델명, 재질, 형태, 로고, 장식, 흠집 등 물품을 구별할 수 있는 정보를 적어 주세요. 개인정보는 입력하지 마세요.</p>
         </div>
       </div>
@@ -40,6 +40,7 @@
     <h2 class="sec-tit" id="results-title">매칭 결과</h2>
     <p id="search-status" role="status"></p>
     <div id="matches" class="cards"></div>
+    <button type="button" id="more-matches" class="krds-btn" hidden>결과 더 보기</button>
   </section>
 
   <section aria-labelledby="notices-title">

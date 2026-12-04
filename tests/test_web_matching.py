@@ -1,17 +1,14 @@
-"""웹 폼에서 실제 HTTP 어댑터까지의 매칭 계약을 검증한다."""
+"""웹 폼과 루트 검색 사이의 입력·순위·오류 처리 계약을 검증한다."""
 import unittest
+from datetime import date
 from unittest.mock import patch
-
-import httpx
 from fastapi import FastAPI
 from fastapi.testclient import TestClient
-
 from app.routes.search import router
-
+from app.search import SearchBlocked
 
 FORM = {"item_name": "지갑", "lost_date": "2026-11-29", "place": "강남역",
         "color": "블랙(검정)색", "special_notes": "파란 키링"}
-
 
 class WebMatchingTests(unittest.TestCase):
     def setUp(self):
@@ -19,43 +16,39 @@ class WebMatchingTests(unittest.TestCase):
         app.include_router(router)
         self.client = TestClient(app)
 
-    def response(self, status, body):
-        return httpx.Response(status, json=body,
-                              request=httpx.Request("POST", "http://matching/api/search"))
-
-    def test_web_posts_five_fields_and_preserves_matching_order(self):
-        result = {"notices": [{"notice_id": "F-2", "similarity": 0.9},
-                              {"notice_id": "F-1", "similarity": None}], "embedding_failed": True}
-        with patch("app.intake_search.httpx.post", return_value=self.response(200, result)) as post:
+    def test_web_runs_local_search_and_preserves_ranking(self):
+        result = {"mode": "text", "notices": [{"notice_id": "F-2"}, {"notice_id": "F-1"}],
+                  "search_status": "fallback"}
+        with patch("app.routes.search.search", return_value=result) as search, patch("app.intake_search.httpx.post") as post:
             response = self.client.post("/api/search", data=FORM)
         self.assertEqual(response.status_code, 200)
         self.assertEqual(response.json(), result)
-        self.assertEqual(post.call_args.kwargs["data"], FORM)
-        self.assertNotIn("files", post.call_args.kwargs)
+        search.assert_called_once_with("지갑", date(2026, 11, 29), "강남역",
+                                       color=FORM["color"], special_notes="파란 키링")
+        post.assert_not_called()
 
-    def test_invalid_notes_and_future_date_never_reach_matching(self):
-        invalid = [{k: v for k, v in FORM.items() if k != "special_notes"}]
-        invalid += [{**FORM, "special_notes": x} for x in ("", "   ", "가" * 401)]
-        invalid += [{**FORM, "lost_date": "2099-01-01"}]
-        with patch("app.intake_search.httpx.post") as post:
-            for form in invalid:
-                with self.subTest(form=form):
-                    self.assertEqual(self.client.post("/api/search", data=form).status_code, 422)
-            post.assert_not_called()
+    def test_notes_are_optional_but_bounded(self):
+        with patch("app.routes.search.search", return_value={"mode": "text", "notices": []}) as search:
+            for notes in (None, "", "   "):
+                form = {k: v for k, v in FORM.items() if k != "special_notes"}
+                if notes is not None:
+                    form["special_notes"] = notes
+                self.assertEqual(self.client.post("/api/search", data=form).status_code, 200)
+            self.assertEqual(search.call_count, 3)
+            search.reset_mock()
+            for form in ({**FORM, "special_notes": "가" * 401}, {**FORM, "lost_date": "2099-01-01"}):
+                self.assertEqual(self.client.post("/api/search", data=form).status_code, 422)
+            search.assert_not_called()
 
-    def test_upstream_failures_are_reported_without_leaking_details(self):
-        for status, expected in ((422, 422), (500, 503), (503, 503)):
-            with self.subTest(status=status), patch("app.intake_search.httpx.post",
-                    return_value=self.response(status, {"detail": "private upstream details"})):
+    def test_search_failures_do_not_leak_details(self):
+        for error, expected in ((SearchBlocked("private detail"), 422), (RuntimeError("private detail"), 503)):
+            with self.subTest(error=type(error).__name__), patch("app.routes.search.search", side_effect=error):
                 response = self.client.post("/api/search", data=FORM)
                 self.assertEqual(response.status_code, expected)
-                self.assertNotIn("private", response.text)
-        for error, status in ((httpx.ConnectError("private"), 503), (httpx.ReadTimeout("private"), 504)):
-            with patch("app.intake_search.httpx.post", side_effect=error):
-                response = self.client.post("/api/search", data=FORM)
-                self.assertEqual(response.status_code, status)
-                self.assertNotIn("private", response.text)
+                self.assertNotIn("private detail", response.text)
 
-    def test_malformed_matching_response_returns_gateway_error(self):
-        with patch("app.intake_search.httpx.post", return_value=self.response(200, {"notices": None})):
-            self.assertEqual(self.client.post("/api/search", data=FORM).status_code, 502)
+    def test_photos_are_rejected_before_search(self):
+        with patch("app.routes.search.search") as search:
+            response = self.client.post("/api/search", data=FORM, files={"photo": ("photo.jpg", b"image", "image/jpeg")})
+        self.assertEqual(response.status_code, 422)
+        search.assert_not_called()
