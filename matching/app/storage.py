@@ -53,7 +53,6 @@ CREATE VIEW IF NOT EXISTS registry_notices AS SELECT * FROM notices;
 PUBLIC_FIELDS = ("notice_id", "item_name", "category", "sub_category", "color", "date",
                  "place", "org", "tel", "features", "content", "prepare", "photo", "owner")
 SEARCH_FIELDS = ("notice_id", "item_name", "category", "sub_category", "color", "date", "place", "org", "features", "photo")
-LEGACY_CARD_SUBCATEGORIES = ("신용(체크)카드", "일반카드", "교통카드")
 PUBLIC_NOTES = re.compile(r"(?:^|수령하시기 바랍니다\.\s*)특이사항\s*[:：]\s*(.*)$")
 
 
@@ -266,15 +265,12 @@ def list_public_notices():
 
 
 def find_candidates(category, sub_category, color):
-    subcategories = [sub_category]
-    if category == "카드" and sub_category == "카드":
-        subcategories.extend(LEGACY_CARD_SUBCATEGORIES)
     with connect() as db:
-        rows = execute(db, f"""
+        rows = execute(db, """
             SELECT payload FROM registry_notices
-            WHERE category = ? AND sub_category IN ({','.join('?' for _ in subcategories)}) AND color = ?
+            WHERE category = ? AND sub_category = ? AND color = ?
             ORDER BY notice_id
-            """, (category, *subcategories, color))
+            """, (category, sub_category, color))
         candidates = []
         for row in rows:
             notice = json.loads(row["payload"])

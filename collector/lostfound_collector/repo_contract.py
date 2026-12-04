@@ -188,8 +188,8 @@ def write_schema_artifacts(schema_dir: Path = SCHEMA_DIR, source_path: Path = DE
         writer.writerow(["major_name", "minor_name"])
         writer.writerows((group["major_name"], minor["minor_name"]) for group in options["categories"] for minor in group["minors"])
     write("example_annotation.json", {
-        "category": "가방", "sub_category": "가방", "item_name": "백팩", "color": "블랙(검정)색",
-        "features": {"브랜드": UNKNOWN, "재질/형태": UNKNOWN, "크기": UNKNOWN, "특이사항": "앞면 아래 작은 흠집"},
+        "category": "가방", "sub_category": "백팩", "item_name": "백팩", "color": "블랙(검정)색",
+        "features": {**{name: UNKNOWN for name in options["templates"]["가방"]}, "특이사항": "앞면 아래 작은 흠집"},
     })
     return {"schema_version": SCHEMA_VERSION, "categories": len(options["categories"]),
             "subcategories": sum(len(group["minors"]) for group in options["categories"]),

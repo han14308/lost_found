@@ -13,7 +13,7 @@ from lostfound_collector.common_contract import annotation_schema, load_common_c
 from lostfound_collector.import_visual_labels import import_labels
 from lostfound_collector.storage import FoundItemStore
 
-LABEL = {"category": "가방", "sub_category": "가방", "item_name": "백팩",
+LABEL = {"category": "가방", "sub_category": "백팩", "item_name": "백팩",
          "brand": "확인 불가", "material_shape": "백팩 형태", "color": "블랙(검정)색",
          "distinctive_features": "앞면 주머니", "has_personal_info": "없음"}
 

@@ -23,7 +23,7 @@ from lostfound_collector.split_contract import (
 from lostfound_collector.storage import FoundItemStore
 
 
-LABEL = {"category": "가방", "sub_category": "가방", "item_name": "백팩",
+LABEL = {"category": "가방", "sub_category": "백팩", "item_name": "백팩",
          "brand": "확인 불가", "material": "천", "shape": "앞면 주머니가 있는 배낭 형태",
          "color": "블랙(검정)색", "distinctive_features": "없음", "has_personal_info": "없음"}
 OLD_LABEL = {key: value for key, value in LABEL.items() if key not in ("material", "shape")}

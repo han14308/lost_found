@@ -21,6 +21,7 @@ from pathlib import Path
 from PIL import Image
 from pillow_heif import register_heif_opener
 
+from agents.categories import COLOR_FAMILY_OF
 from agents.graph import after_verification  # 실제 그래프와 같은 재추출 분기를 씀 (DB 연결은 get_graph()에서만 열림)
 from agents.nodes import registration, verification
 
@@ -83,6 +84,8 @@ def judge(row: dict, review: dict) -> tuple[dict, dict]:
     r = review.get(row["image_name"], {})
     gold = {**row["gold"], **r.get("gold", {})}
     same = {f: row["pred"][f] == gold[f] for f in FIELDS}
+    # 색은 같은 계열이면 정답 (경찰도 은색을 회색·실버로 섞어 씀). 옛 목록 값(골드·베이지)은 이름 그대로 비교
+    same["color"] = COLOR_FAMILY_OF.get(row["pred"]["color"], row["pred"]["color"]) == COLOR_FAMILY_OF.get(gold["color"], gold["color"])
     auto = {"category": same["category"],
             "sub_category": same["category"] and same["sub_category"],   # 소분류는 대분류까지 맞아야 정답
             "color": same["color"]}

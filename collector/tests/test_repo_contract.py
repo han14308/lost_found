@@ -31,8 +31,8 @@ class RepositoryContractTests(unittest.TestCase):
         self.options = load_repository_contract()
 
     def test_reads_real_contract_without_importing_agent_or_executing_source(self):
-        self.assertEqual((len(self.options["categories"]), len(self.options["colors"])), (19, 29))
-        self.assertEqual(sum(len(group["minors"]) for group in self.options["categories"]), 67)
+        self.assertEqual((len(self.options["categories"]), len(self.options["colors"])), (17, 48))
+        self.assertEqual(sum(len(group["minors"]) for group in self.options["categories"]), 86)
         source = self.root / "categories.py"
         source.write_text("raise RuntimeError('module must never execute')\nCATEGORIES: dict = {'가방':['기타가방']}\n"
                           "COLORS=['블랙(검정)색']\nTEMPLATE={}\nDEFAULT_TEMPLATE=['특이사항']\n", encoding="utf-8")

@@ -1,8 +1,10 @@
 """'기타' 물품 클러스터링 — 가장 기초판 (서버와 상관없는 분석용).
 
-실행(프로젝트 루트에서): .venv/bin/python -m analysis.cluster
+실행(프로젝트 루트에서): .venv/bin/python -m analysis.cluster [물품명 파일] [최소 덩어리 크기]
 결과: 터미널에 덩어리별 목록, data/analysis/cluster.png 에 점 그래프
 """
+import sys
+from collections import Counter
 from pathlib import Path
 
 import matplotlib.pyplot as plt
@@ -10,11 +12,12 @@ import umap
 from sentence_transformers import SentenceTransformer
 from sklearn.cluster import HDBSCAN
 
-ITEMS = Path("analysis/sample_items.txt")         # 한 줄에 물품명 하나 (나중에 경찰민원24에서 모은 목록으로 바꿈)
+ITEMS = Path(sys.argv[1] if len(sys.argv) > 1 else "analysis/sample_items.txt")   # 한 줄에 물품명 하나 (탭이 있으면 마지막 칸)
+MIN = int(sys.argv[2]) if len(sys.argv) > 2 else 10
 OUT = Path("data/analysis")                       # 결과물 (data/는 git 제외)
 
 # ① 물품명 읽기
-names = [line.strip() for line in ITEMS.read_text(encoding="utf-8").splitlines() if line.strip()]
+names = [line.split("	")[-1].strip() for line in ITEMS.read_text(encoding="utf-8").splitlines() if line.strip()]
 print(f"물품 {len(names)}개")
 
 # ② 임베딩: 물품명 하나 → 숫자 1024개. 뜻이 비슷하면 숫자도 비슷하게 나온다
@@ -28,16 +31,17 @@ small = umap.UMAP(n_components=5, n_neighbors=8, metric="cosine", random_state=4
 xy = umap.UMAP(n_components=2, n_neighbors=8, metric="cosine", random_state=42).fit_transform(vectors)
 
 # ④ 묶기: 가까이 모인 점들을 한 덩어리로. 10개 이상 모여야 덩어리로 인정, 외톨이는 -1
-labels = HDBSCAN(min_cluster_size=10).fit_predict(small)
+labels = HDBSCAN(min_cluster_size=MIN).fit_predict(small)
 
 # ⑤ 덩어리별로 무엇이 들어 있는지 보기 (이름은 사람이 보고 붙인다)
 for k in sorted(set(labels), key=lambda k: (k == -1, k)):
     members = [n for n, l in zip(names, labels) if l == k]
     title = "외톨이" if k == -1 else f"덩어리 {k}"
-    print(f"\n[{title}] {len(members)}개: {', '.join(members)}")
+    top = Counter(members).most_common(15)        # 같은 이름이 많아 많이 나온 순으로 줄여 보여 줌
+    print(f"\n[{title}] {len(members)}개: {', '.join(f'{n}({c})' for n, c in top)}")
 
 # ⑥ 점 그래프: 점 하나 = 물건 하나, 색 = 덩어리
-plt.rcParams["font.family"] = "AppleGothic"       # 한글 깨짐 방지 (맥 기본 글꼴)
+plt.rcParams["font.family"] = "Malgun Gothic" if sys.platform == "win32" else "AppleGothic"   # 한글 깨짐 방지
 plt.figure(figsize=(10, 8))
 grouped = labels != -1
 plt.scatter(xy[grouped, 0], xy[grouped, 1], c=labels[grouped], cmap="tab20", s=60)   # 덩어리: 색으로 구분

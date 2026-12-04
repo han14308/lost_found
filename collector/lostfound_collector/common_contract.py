@@ -120,7 +120,7 @@ def write_schema_artifacts(schema_dir=SCHEMA_DIR):
                                    "categories": options["categories"]},
                  "visual_annotation.schema.json": annotation_schema(options),
                  "draft_annotation.schema.json": annotation_schema(options, draft=True),
-                 "example_annotation.json": {"category": "가방", "sub_category": "가방",
+                 "example_annotation.json": {"category": "가방", "sub_category": "백팩",
                     "item_name": "백팩", "brand": "확인 불가", "material_shape": "백팩 형태",
                     "color": "블랙(검정)색", "distinctive_features": "앞면에 별 모양 스티커",
                     "has_personal_info": "없음"}}

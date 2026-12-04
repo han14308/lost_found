@@ -102,6 +102,7 @@ class Decision(BaseModel):
     item_name: str = ""
     color: Literal[tuple(COLORS)] | None = None   # 수정후승인: 담당자가 고른 색상 (목록 값만)
     comment: str = ""                             # 수정요청: 에이전트에게 줄 코멘트
+    low_value_ok: bool = False                    # 저가치 물품으로 판단된 건을 담당자가 확인하고 게시
 
 
 @router.post("/drafts/{thread_id}/decision")
@@ -116,6 +117,8 @@ def _decide(thread_id: str, d: Decision):
         raise HTTPException(409, "승인 대기 중인 작업이 아닙니다.")
     if d.action == "수정요청" and not d.comment.strip(): # 수정 코멘트 없으면 에이전트가 뭘 고칠지 몰라서 같은 결과 만듦
         raise HTTPException(422, "수정 요청에는 코멘트가 필요합니다.")
+    if d.action in ("승인", "수정후승인") and (job.get("item") or {}).get("low_value_reason") and not d.low_value_ok:
+        raise HTTPException(422, "저가치 물품으로 판단된 건입니다. 확인란에 체크한 뒤 게시해 주세요.")   # 화면 확인을 건너뛴 요청도 막음
     jobs.add_history(thread_id, {"draft_before": job.get("draft"), **d.model_dump()})   # 무엇을 고쳤는지 데이터셋에 남김
     jobs.submit(thread_id, Command(resume=d.model_dump())) # 위에서 받은 json으로 결정
     jobs.update(thread_id, review_edit=None)

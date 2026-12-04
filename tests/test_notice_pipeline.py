@@ -10,7 +10,7 @@ from langgraph.types import Command
 from pydantic import ValidationError
 
 from agents import graph, nodes, notice_pipeline as pipeline
-from agents.categories import CATEGORIES
+from agents.categories import CATEGORIES, COLORS, COLOR_FAMILY_OF
 from agents.joint_classification import JointClassifier, TestJoint
 from agents.joint_prompt import JOINT_PROMPT
 
@@ -18,6 +18,8 @@ from agents.joint_prompt import JOINT_PROMPT
 class JointClassificationTests(unittest.TestCase):
     def test_schema_and_frozen_evaluation_prompt(self):
         self.assertEqual((len(CATEGORIES), sum(map(len, CATEGORIES.values()))), (17, 86))
+        self.assertEqual(len(COLORS), 48)
+        self.assertEqual(set(COLORS), set(COLOR_FAMILY_OF))
         root = Path(__file__).resolve().parents[1]
         if root.name == "matching":
             root = root.parent
@@ -151,6 +153,16 @@ class NoticePipelineTests(unittest.TestCase):
         out = self.flow.invoke(self.initial, self.config)
         self.assertEqual(out["description_status"], "template_fallback")
         self.assertNotIn("안쪽 비밀 스티커", out["draft"]["notice"]["content"])
+
+    def test_low_value_review_is_internal_and_does_not_change_category(self):
+        self.extractor.invoke.return_value = pipeline.Description(
+            item_name="반지갑", low_value=True, low_value_reason="실물 보관 여부 확인", low_value_action="내용물 확인")
+        out = self.flow.invoke(self.initial, self.config)
+        self.assertEqual(out["item"]["low_value_reason"], "실물 보관 여부 확인")
+        self.assertEqual(out["item"]["category"], "지갑")
+        self.assertNotIn("실물 보관 여부 확인", str(self.writer.invoke.call_args))
+        self.assertNotIn("low_value", str(out["draft"]["notice"]))
+        self.publisher.assert_not_called()
 
     def test_description_cannot_return_new_classification_fields(self):
         self.extractor.invoke.return_value = {"item_name": "지갑", "category": "휴대폰", "sub_category": "휴대폰"}
