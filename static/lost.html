@@ -26,6 +26,9 @@
         <select id="color" name="color" class="full" required>
           <option value="">색상 목록을 불러오는 중입니다.</option>
         </select>
+        <label for="special-notes">특이사항</label>
+        <textarea id="special-notes" name="special_notes" class="full" maxlength="400"
+                  placeholder="예) 파란 키링이 달린 케이스"></textarea>
       </div>
       <div class="btn-wrap"><button class="krds-btn primary" id="search-button">검색</button></div>
     </div>
@@ -35,6 +38,7 @@
     <h2 class="sec-tit" id="results-title">매칭 결과</h2>
     <p id="search-status" role="status"></p>
     <div id="matches" class="cards"></div>
+    <button type="button" id="more-matches" class="krds-btn" hidden>결과 더 보기</button>
   </section>
 
 

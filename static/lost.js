@@ -19,6 +19,7 @@ $("search-form").onsubmit = async (event) => {
   const status = $("search-status");
   $("search-results").hidden = false;
   $("matches").replaceChildren();
+  $("more-matches").hidden = true;
   button.disabled = true;
   status.textContent = "검색 중입니다.";
   try {
@@ -29,9 +30,19 @@ $("search-form").onsubmit = async (event) => {
       status.textContent = typeof data.detail === "string" ? data.detail : "검색 조건을 확인해 주세요.";
       return;
     }
-    $("matches").innerHTML = data.notices.map(noticeCard).join("");
+    const moreMatches = $("more-matches");
+    let visible = 5;
+    const renderMatches = () => {
+      $("matches").innerHTML = data.notices.slice(0, visible).map(noticeCard).join("");
+      moreMatches.hidden = visible >= data.notices.length;
+    };
+    moreMatches.onclick = () => {
+      visible += 5;
+      renderMatches();
+    };
+    renderMatches();
     status.textContent = data.notices.length
-      ? `검색 결과 ${data.notices.length}건. 분실일과 가까운 순으로 표시합니다.`
+      ? `검색 결과 ${data.notices.length}건. 검색 관련성 순으로 표시합니다.`
       : "조건에 맞는 습득물 공고가 없습니다.";
   } catch {
     status.textContent = "검색을 완료하지 못했습니다. 다시 시도해 주세요.";

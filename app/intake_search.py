@@ -8,12 +8,16 @@ from pydantic import ValidationError
 from agents.lost_intake import Turn, button, reply
 from agents.lost_schema import LostReport, UNKNOWN_ANSWERS, normalize_legacy_fields
 
+from app.search_privacy import approved_notes
+
 logger = logging.getLogger(__name__)
 
 
-def search(item_name, lost_date, place, *, color):
-    url = os.getenv("MATCHING_API_URL", "http://127.0.0.1:8002").rstrip("/")
+def search(item_name, lost_date, place, *, color, special_notes=""):
+    url = os.getenv("MATCHING_API_URL", "http://127.0.0.1:8000").rstrip("/")
     data = {"item_name": item_name, "lost_date": lost_date.isoformat(), "place": place, "color": color}
+    if special_notes:
+        data["special_notes"] = special_notes
     response = httpx.post(url + "/api/search", data=data,
                           timeout=httpx.Timeout(180, connect=5), follow_redirects=False, trust_env=False)
     response.raise_for_status()
@@ -75,7 +79,9 @@ def search_turn(state, *, bot_id, user_id, message="습득물 검색", extra=Non
             return Turn(state, reply("페이지를 확인하지 못했습니다.", button("습득물 검색")))
         return page_turn(state, target)
     try:
-        fields = LostReport.model_validate(normalize_legacy_fields(state.get("fields", {})))
+        stored = normalize_legacy_fields(state.get("fields", {}))
+        fields = LostReport.model_validate({key: stored[key] for key in
+            ("item_name", "lost_date", "place", "color", "special_notes") if key in stored})
     except ValidationError:
         return Turn(state, reply("이전 접수에 검색에 필요한 날짜·장소·표준 색상 정보가 부족합니다. 새 접수로 정보를 입력해주세요.", button("새 접수")))
     place = cache.get("place") or fields.place
@@ -88,7 +94,10 @@ def search_turn(state, *, bot_id, user_id, message="습득물 검색", extra=Non
     # 확정 신고의 원본은 보존하고, 추가 장소는 검색 조건으로만 저장한다.
     working = {**state, "search": {"place": place}} if cache.get("awaiting_place") else state
     try:
-        result = search(fields.item_name, fields.lost_date, place, color=fields.color)
+        params = {"color": fields.color}
+        if notes := approved_notes(fields.special_notes or ""):
+            params["special_notes"] = notes
+        result = search(fields.item_name, fields.lost_date, place, **params)
         notices = result["notices"]
         mode = result["mode"]
         if mode not in {"photo_fallback", "photo_filter", "photo_vector", "text"}:

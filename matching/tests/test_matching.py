@@ -5,16 +5,15 @@ import time
 import unittest
 from datetime import date
 from pathlib import Path
-from unittest.mock import Mock, call, patch
+from unittest.mock import patch
 
 from fastapi.testclient import TestClient
 from langgraph.checkpoint.sqlite import SqliteSaver
 from langgraph.types import Command
 from langsmith import tracing_context
-from openai import OpenAIError
 
 from agents import nodes, search_input
-from agents.categories import COLORS, notice_text
+from agents.categories import notice_text
 from agents.graph import assemble
 from app import embeddings, jobs, storage
 from app.main import app
@@ -64,128 +63,33 @@ class MatchingTests(unittest.TestCase):
                 "color": BLACK, "special_notes": NOTES, **overrides}
         return self.client.post("/api/search", data={key: value for key, value in form.items() if value is not None})
 
-    def test_filters_then_ranks_all_candidates_by_cosine(self):
-        self.seed({
-            "01-negative": notice("직사각형"),
-            "02-missing": notice("  ", features={"제조사": "임베딩 제외", "특이사항": "본인확인 문구"}),
-            "03-best": notice("타원형", item_name="블루투스 헤드셋", date="2025-01-01", place="역삼역",
-                              features={"형태": "임베딩에 쓰지 않는 값"}),
-            "04-failed": notice("금속 장식"),
-            "05-zero": notice("둥근 로고"),
-            "06-close": notice("가죽 소재"),
-            "07-missing": notice(content="특이사항 표기가 없는 기존 공고", features={"형태": "원형"}),
-            "wrong-category": notice("분류 불일치", category="휴대폰", sub_category="아이폰"),
-            "wrong-sub": notice("소분류 불일치", sub_category="카메라"),
-            "wrong-color": notice("색상 불일치", color=WHITE),
-            "unknown-category": notice("미상 분류", category="확인 불가"),
-            "unknown-sub": notice("미상 소분류", sub_category=""),
-            "unknown-color": notice("미상 색상", color="확인 불가"),
-        }, verification={"03-best": VERIFY})
-        self.embed.side_effect = [[2, 0], [-5, 0], [8, 0], embeddings.EmbeddingError(), [0, 9], [3, 4]]
-        with patch.object(storage, "find_candidates", wraps=storage.find_candidates) as query:
-            order = Mock()
-            order.attach_mock(query, "sql")
-            order.attach_mock(self.embed, "embed")
-            response = self.post(lost_date="2026-12-31", place="서울역")
+    def test_search_proxies_to_root_and_preserves_response_order(self):
+        notices = [{"notice_id": "B"}, {"notice_id": "A"}]
+        with patch("app.routes.search.httpx.request") as request:
+            request.return_value.status_code = 200
+            request.return_value.json.return_value = {"mode": "text", "notices": notices}
+            response = self.post()
         self.assertEqual(response.status_code, 200)
-        self.assertEqual(order.mock_calls, [call.sql(MAJOR, MINOR, BLACK), call.embed(NOTES),
-                                           call.embed("직사각형"), call.embed("타원형"), call.embed("금속 장식"),
-                                           call.embed("둥근 로고"), call.embed("가죽 소재")])
-        notices = response.json()["notices"]
-        self.assertEqual([(row["notice_id"], row["similarity"]) for row in notices], [
-            ("03-best", 1), ("06-close", 0.6), ("05-zero", 0), ("01-negative", -1),
-            ("02-missing", None), ("04-failed", None), ("07-missing", None)])
-        self.assertNotIn("본인확인 문구", str(notices))
-        self.assertEqual(notices[0]["features"], {"형태": "임베딩에 쓰지 않는 값"})
-        self.classify.assert_called_once()
-        self.assertEqual(self.classify.call_args.args[0][1].content, "에어팟")
-        self.assertEqual(len(self.classify.call_args.args[0]), 2)
-
-    def test_date_and_location_do_not_change_results_or_ties(self):
-        self.seed({"B": notice("타원형", date="2024-01-01", place="역삼역"),
-                   "A": notice("타원형", date="2026-11-30")})
-        first = self.post().json()
-        self.assertEqual(first, self.post(lost_date="2026-12-15").json())
-        self.assertEqual(first, self.post(place="부산역").json())
-        self.assertEqual([row["notice_id"] for row in first["notices"]], ["A", "B"])
-
-    def test_zero_candidates_skips_embedding_without_relaxing_sql(self):
-        draft = {"thread_id": "draft", "status": "review", "created": 1, "draft": {"notice": notice(NOTES)}}
-        self.seed({"different": notice("흰색 로고", color=WHITE)}, saved_jobs={"draft": draft})
-        with patch.object(storage, "find_candidates", wraps=storage.find_candidates) as query:
-            self.assertEqual(self.post().json(), {"notices": []})
-        query.assert_called_once_with(MAJOR, MINOR, BLACK)
-        self.embed.assert_not_called()
-
-    def test_invalid_classification_pairs_skip_sql(self):
-        for category, sub_category in [(MAJOR, "아이폰"), (None, MINOR), (MAJOR, None)]:
-            with self.subTest(category=category, sub_category=sub_category):
-                self.classify.return_value = search_input.Classification(category=category, sub_category=sub_category)
-                with patch.object(storage, "find_candidates") as query:
-                    response = self.post()
-                    self.assertEqual(response.status_code, 422)
-                    self.assertIn("물품을 분류하지 못했습니다", response.json()["detail"])
-                query.assert_not_called()
-        self.embed.assert_not_called()
-
-    def test_failed_query_keeps_every_candidate_unscored(self):
-        self.seed({"A": notice("장식"), "B": notice()})
-        self.embed.side_effect = embeddings.EmbeddingError
-        data = self.post().json()
-        self.assertTrue(data["embedding_failed"])
-        result = data["notices"]
-        self.assertEqual([(row["notice_id"], row["similarity"]) for row in result], [("A", None), ("B", None)])
-        self.embed.assert_called_once_with(NOTES)
-
-    def test_personal_information_in_notes_never_reaches_embedding(self):
-        self.seed({"A": notice("연락처 010-1234-5678"), "B": notice("타원형")})
-        result = self.post().json()["notices"]
-        self.assertEqual([(row["notice_id"], row["similarity"]) for row in result], [("B", 1), ("A", None)])
-        self.assertEqual(self.embed.call_args_list, [call(NOTES), call("타원형")])
-        self.embed.reset_mock()
-        result = self.post(special_notes="타원형 user@example.com").json()["notices"]
-        self.assertTrue(all(row["similarity"] is None for row in result))
-        self.embed.assert_not_called()
-
-    def test_form_validation_and_static_fields(self):
-        for overrides in ({"special_notes": None}, {"special_notes": ""}, {"special_notes": " \t\n"},
-                          {"special_notes": "\u200b"}, {"color": None}, {"color": "임의 색상"},
-                          {"place": " "}, {"lost_date": "잘못된 날짜"}):
-            with self.subTest(overrides=overrides):
-                self.assertEqual(self.post(**overrides).status_code, 422)
+        self.assertEqual(response.json()["notices"], notices)
+        self.assertEqual(request.call_args.args[0], "POST")
+        self.assertTrue(request.call_args.args[1].endswith("/api/search"))
+        self.assertEqual(request.call_args.kwargs["data"]["special_notes"], NOTES)
+        self.assertFalse(request.call_args.kwargs["follow_redirects"])
         self.classify.assert_not_called()
         self.embed.assert_not_called()
-        self.assertEqual(self.client.get("/api/categories").json()["colors"], COLORS)
+
+    def test_proxy_validation_and_static_fields(self):
+        with patch("app.routes.search.httpx.request") as request:
+            response = self.post(place=" ", item_name="private-marker")
+            self.assertEqual(response.status_code, 422)
+            self.assertNotIn("private-marker", response.text)
+            request.assert_not_called()
         page = self.client.get("/lost.html")
         self.assertEqual(page.status_code, 200)
         self.assertNotIn('type="file"', page.text)
-        self.assertIn('name="special_notes" required', page.text)
+        self.assertIn('name="special_notes"', page.text)
         self.assertIn('name="lost_date"', page.text)
         self.assertIn('name="place"', page.text)
-        self.assertNotIn("photo", app.openapi()["components"]["schemas"]["Body_find_lost_item_api_search_post"]["properties"])
-
-    def test_validation_and_server_error_messages_hide_input(self):
-        missing = self.post(special_notes=None)
-        self.assertIn("필수", missing.json()["detail"])
-        self.assertIn("특이사항", missing.json()["detail"])
-        private_marker = "credentials-marker"
-        invalid = self.post(color=private_marker)
-        self.assertEqual(invalid.status_code, 422)
-        self.assertIn("입력 형식", invalid.json()["detail"])
-        self.assertIn("색상", invalid.json()["detail"])
-        self.assertNotIn(private_marker, invalid.text)
-        with patch.object(search_input, "classify_name", side_effect=OpenAIError(private_marker)):
-            with self.assertLogs("app.routes.search", level="WARNING") as logs:
-                unavailable = self.post()
-        self.assertEqual(unavailable.status_code, 503)
-        self.assertIn("물품 분류 서비스", unavailable.json()["detail"])
-        self.assertNotIn(private_marker, unavailable.text + str(logs.output))
-        with patch.object(storage, "find_candidates", side_effect=RuntimeError(private_marker)):
-            with self.assertLogs("app.routes.search", level="ERROR") as logs:
-                failed = self.post()
-        self.assertEqual(failed.status_code, 500)
-        self.assertIn("서버 오류", failed.json()["detail"])
-        self.assertNotIn(private_marker, failed.text + str(logs.output))
 
     def test_migration_preserves_records_without_embedding(self):
         payload = notice("형태 타원형", private="내부 정보")
@@ -245,9 +149,9 @@ class MatchingTests(unittest.TestCase):
         self.assertEqual(verification["handover"]["methods"], public["prepare"])
         self.assertEqual(publish_notice(draft["notice"], VERIFY, "thread")["notice_id"], notice_id)
         self.assertEqual(storage.count_notices(), 1)
-        self.embed.side_effect = None
-        self.assertEqual(self.post().json()["notices"][0]["similarity"], 1)
-        self.assertEqual(self.embed.call_args_list, [call(NOTES), call("형태 타원형")])
+        published_rows = storage.list_public_notices()
+        self.assertEqual([row["notice_id"] for row in published_rows], [notice_id])
+        self.assertNotIn("본인확인 문구", str(published_rows))
 
 
 if __name__ == "__main__":

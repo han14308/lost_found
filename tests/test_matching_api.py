@@ -1,4 +1,4 @@
-"""분실자 검색은 사진과 특이사항 없이 필수 텍스트만 전달한다."""
+"""분실자 검색은 허용된 텍스트 검색 입력만 전달한다."""
 from datetime import date
 import unittest
 from unittest.mock import patch
@@ -17,12 +17,13 @@ class MatchingAPITests(unittest.TestCase):
         self.assertEqual(post.call_args.kwargs["data"], FIELDS)
         self.assertFalse(post.call_args.kwargs["follow_redirects"])
 
-    def test_old_photo_and_notes_are_not_sent_to_matching(self):
+    def test_only_approved_notes_are_sent_with_confirmed_report(self):
         state = {**new_state(), "stage": "submitted", "report_id": "L-000001",
-                 "fields": {**FIELDS, "photo": "a" * 32, "special_notes": "파란 키링", "private_features": "비공개 문구"}}
+                 "fields": {**FIELDS, "photo": "a" * 32, "special_notes": "파란 키링, 각인 문구 비공개", "private_features": "비공개 문구"}}
         with patch("app.intake_search.search", return_value={"mode": "text", "notices": []}) as invoke:
             turn = search_turn(state, bot_id="telegram:1", user_id="42")
-        invoke.assert_called_once_with("지갑", date(2026, 11, 30), "강남역", color=FIELDS["color"])
+        invoke.assert_called_once_with("지갑", date(2026, 11, 30), "강남역",
+                                       color=FIELDS["color"], special_notes="파란 키링")
         self.assertEqual(turn.state["fields"], state["fields"])
         self.assertFalse(turn.submit)
 
