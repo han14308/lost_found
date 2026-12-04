@@ -16,7 +16,7 @@ ollama pull bge-m3
 .\.venv\Scripts\python.exe -m uvicorn app.main:app --host 127.0.0.1 --port 8000
 ```
 
-설치 후 `hf`가 PATH에 있는 환경에서는 `hf download`를 사용할 수 있습니다. Linux/macOS에서는 가상환경 실행 경로를 `.venv/bin/`으로 바꿉니다. NVIDIA CUDA 12.6 환경에서 검증한 PyTorch 휠을 설치하려면 위 요구사항 설치 전에 `python -m pip install torch==2.8.0 --index-url https://download.pytorch.org/whl/cu126`을 실행합니다.
+설치 후 `hf`가 PATH에 있는 환경에서는 `hf download`를 사용할 수 있습니다. Linux/macOS에서는 가상환경 실행 경로를 `.venv/bin/`으로 바꿉니다. NVIDIA CUDA 12.6 환경에서는 위 요구사항 설치 전에 `python -m pip install torch==2.8.0 torchvision==0.23.0 --index-url https://download.pytorch.org/whl/cu126`을 실행합니다. OCR도 torchvision을 사용하므로 torch와 호환되는 버전을 함께 설치합니다.
 
 | 설정 | 기본값 또는 용도 |
 | --- | --- |
