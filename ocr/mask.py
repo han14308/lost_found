@@ -18,12 +18,16 @@ DIGITS = re.compile(r"\d[\d\s\-]{4,}\d")          # 숫자 6자리 이상: 면�
 DOC_DIGITS = re.compile(r"^\d{3,4}$|^\d{2}/\d{2}$")
 NAME_KO = re.compile(r"^[가-힣]{2,4}$")            # 한글 이름 2~4글자
 NAME_EN = re.compile(r"^[A-Z]{2,}( [A-Z]{2,}){1,2}$")   # 카드에 찍힌 영문 이름 (예: HONG GILDONG)
+PASSPORT_NO = re.compile(r"[A-Z]\d{3}[A-Z]\d{4}", re.I)   # 한국 여권번호 M123A4567 (숫자가 6자리 이어지지 않아 DIGITS로는 안 잡힘)
+MRZ = re.compile(r"<<|^(?=.*\d)[A-Z0-9<]{15,}$", re.I)    # 여권 아래 기계판독줄: 1행 이름(HONG<<GILDONG), 2행 번호·생년월일
+NAME_ONE = re.compile(r"^[A-Z]{2,}$")              # 여권은 성·이름이 한 단어씩 따로 찍힘 (HONG / GILSOON)
 # 신분증·카드로 보이는 단어. 이 중 하나라도 보일 때만 '이름' 규칙을 쓴다 (일반 물건의 '삼성' 같은 글자를 가리지 않게)
 DOC_WORDS = ("주민등록증", "운전면허", "면허증", "여권", "PASSPORT", "성명", "체크", "신용", "CARD", "VALID", "VISA",
              "CVC", "CVV", "SIGNATURE", "AUTHORIZED", "서명")   # 뒷면 단어: 'CARD'가 없는 카드 뒷면도 카드로 보게
 LABELS = {"주민등록증", "운전면허증", "면허증", "여권", "성명", "주소", "발급일", "종류", "조건", "적성검사",
           "갱신기간", "경찰청장", "대한민국", "체크카드", "신용카드",
-          "CREDIT CARD", "DEBIT CARD", "CHECK CARD", "VALID THRU", "AUTHORIZED SIGNATURE"}   # 문서에 늘 찍힌 글자: 이름이 아님
+          "CREDIT CARD", "DEBIT CARD", "CHECK CARD", "VALID THRU", "AUTHORIZED SIGNATURE",
+          "PASSPORT", "PM", "KOR", "REPUBLIC OF KOREA"}   # 문서에 늘 찍힌 글자: 이름이 아님
 
 _reader = None
 _reader_lock = Lock()
@@ -41,14 +45,16 @@ def reader():
         return _reader
 
 
-def kind_of(text: str, is_doc: bool) -> str | None:
+def kind_of(text: str, is_doc: bool, is_passport: bool = False) -> str | None:
     """이 글자가 가려야 할 개인정보면 종류를, 아니면 None."""
     t = text.strip()
-    if mask(t) != t or DIGITS.search(t):
+    if mask(t) != t or DIGITS.search(t) or PASSPORT_NO.search(t):
         return "번호"
     if is_doc and DOC_DIGITS.match(t):            # 카드에서는 짧은 숫자도 번호 조각·CVC일 수 있음
         return "번호"
-    if is_doc and t not in LABELS and (NAME_KO.match(t) or NAME_EN.match(t)):
+    if is_doc and MRZ.search(t):
+        return "이름" if "<<" in t else "번호"
+    if is_doc and t not in LABELS and (NAME_KO.match(t) or NAME_EN.match(t) or is_passport and NAME_ONE.match(t)):
         return "이름"
     return None
 
@@ -85,9 +91,10 @@ def mask_photo(src: str, *, require_face_model: bool = False) -> tuple[str, list
 
     words = reader().readtext(img)                # [(네 꼭짓점, 글자, 확신도), ...]
     is_doc = any(w in text.upper() for _, text, _ in words for w in DOC_WORDS)
+    is_passport = any("PASSPORT" in text.upper() or "여권" in text for _, text, _ in words)
     found = []
     for corners, text, _ in words:
-        kind = kind_of(text, is_doc)
+        kind = kind_of(text, is_doc, is_passport)
         if kind:
             xs, ys = [int(p[0]) for p in corners], [int(p[1]) for p in corners]
             found.append({"kind": kind, "text": text[:1] + "*" * (len(text) - 1),   # 기록에도 원문은 안 남김

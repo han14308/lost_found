@@ -33,3 +33,4 @@ photos/
 *.sqlite
 *.sqlite-*
 outputs/
+check/
