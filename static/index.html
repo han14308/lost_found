@@ -35,7 +35,7 @@
       <label>사진</label>
       <div class="full">
         <input type="file" name="photo" accept=".jpg,.jpeg,.png,.webp,.gif,.heic,.heif">
-        <div class="vlm">사진을 올리면 에이전트가 사진을 판독해 특징을 뽑습니다. 메모와 체크 사항은 사진에 안 보이는 것을 보탤 때 쓰세요. (jpg·png·webp·gif·heic, 10MB 이하)</div>
+        <div class="vlm">사진을 올리면 대·소분류를 함께 정하고 공고 설명문을 작성합니다. 메모와 체크 사항은 사진에 안 보이는 것을 보탤 때 쓰세요. (jpg·png·webp·gif·heic, 10MB 이하)</div>
       </div>
       <label>특징 메모</label>
       <div class="full"><textarea name="memo" placeholder="눈에 보이는 특징을 자유롭게 입력해주세요. 예) 검정 장우산, 손잡이 나무, 끝에 노란 스티커"></textarea></div>
@@ -56,7 +56,7 @@
   <section id="review" class="review" hidden>
     <h3>공고 초안 검토 <small id="rv-title" style="font-size:16px;font-weight:400;color:var(--sub)"></small></h3>
     <div class="path" id="rv-path"></div>
-    <div class="draft-text"><h4>상세내용 초안 <span class="agent-label">표준 문구 + 공개 특징</span></h4><p id="rv-content"></p></div>
+    <div class="draft-text"><h4>상세내용 초안 <span class="agent-label">표준 문구 + 공개 설명문</span></h4><p id="rv-content"></p></div>
     <div class="two-col">
       <div class="pcard human"><h4>담당자가 입력한 것</h4><div class="sub">등록할 때 적은 메모·체크 사항과 사진 판독 결과</div>
         <div id="rv-photo" style="margin-bottom:14px"></div><dl id="rv-human"></dl></div>
@@ -147,10 +147,10 @@ function openReview(id) {
   const n = d.notice, special = n.content.split("특이사항 : ")[1] || "";
   $("rv-content").innerHTML = esc(n.content.slice(0, n.content.length - special.length)) + `<mark>${esc(special)}</mark>`;
   $("rv-photo").innerHTML = j.photo_path ? `<img class="photo" style="height:220px;object-fit:contain" src="/api/drafts/${j.thread_id}/photo" alt="등록 사진 (개인정보 가림)">
-    <div class="hint">에이전트에게 보낸 사진입니다. 신분증·카드의 번호·이름·얼굴은 가려서 보냅니다.</div>` : "";
+    <div class="hint">게시용 사진입니다. 자동 검출한 개인정보를 가린 사본입니다. 게시 전 누락 여부를 확인해 주세요.</div>` : "";
   $("rv-human").innerHTML = `<dt>특징 메모</dt><dd>${esc(j.memo) || '<span class="hint">없음</span>'}</dd>
     <dt>체크 사항</dt><dd>${j.checks?.length ? `<div class="chips">${j.checks.map((c) => `<span>${esc(c)}</span>`).join("")}</div>` : '<span class="hint">없음</span>'}</dd>
-    <dt>사진 판독</dt><dd>${esc(j.photo_desc) || '<span class="hint">사진 없음</span>'}</dd>`;
+    <dt>사진 분석</dt><dd>${esc(j.photo_desc) || '<span class="hint">별도 판독문 없이 사진으로 분류</span>'}</dd>`;
   const items = [...(j.problems || []).map((p) => [p, true]), ...(j.to_check || []).map((p) => [p, false])];
   $("rv-checks").innerHTML = items.length ? items.map(([p, bad]) => `<li><label class="${bad ? "bad" : ""}"><input type="checkbox"><span>${bad ? "<b>불일치</b> " : ""}${esc(p)}</span></label></li>`).join("")
     : '<li class="hint">확인 요청 없음</li>';
@@ -162,7 +162,7 @@ function openReview(id) {
     : '<li class="hint">본인확인용 특징이 없어 질문을 만들지 못했습니다. 실물에서 특징을 찾아 본인확인용으로 넣어 주세요.</li>';
   $("rv-methods").innerHTML = ho.methods.map((m) => `<li><label><input type="checkbox"><span>${esc(m)}</span></label></li>`).join("");
   $("rv-name").value = n.item_name;
-  $("rv-color").innerHTML = COLORS.map((c) => `<option ${c === n.color ? "selected" : ""}>${esc(c)}</option>`).join("");
+  $("rv-color").innerHTML = ['', ...COLORS].map((c) => `<option ${c === n.color ? "selected" : ""}>${esc(c)}</option>`).join("");
   $("rv-cat").textContent = [d.notice.category, d.notice.sub_category].filter(Boolean).join(" > ");
   const row = (k, v, lv) => `<input value="${esc(k)}" data-k><input value="${esc(v)}" data-v>
     <select data-lv><option ${lv === "공개" ? "selected" : ""}>공개</option><option ${lv === "본인확인용" ? "selected" : ""}>본인확인용</option><option>삭제</option></select>`;
@@ -182,7 +182,7 @@ function resetButtons() {                          // 다른 건을 열면 폐�
 }
 
 document.querySelectorAll("#review [data-act]").forEach((b) => b.onclick = async () => {
-  const body = { action: b.dataset.act, item_name: $("rv-name").value, color: $("rv-color").value, comment: $("rv-comment").value, public: {}, verify: {} };
+  const body = { action: b.dataset.act, item_name: $("rv-name").value, color: $("rv-color").value || null, comment: $("rv-comment").value, public: {}, verify: {} };
   const ks = $("rv-rows").querySelectorAll("[data-k]"), vs = $("rv-rows").querySelectorAll("[data-v]"), ls = $("rv-rows").querySelectorAll("[data-lv]");
   ks.forEach((k, i) => {
     if (!k.value.trim() || ls[i].value === "삭제") return;

@@ -1,11 +1,5 @@
-"""습득물 공고 표준화 멀티에이전트 그래프 (LangGraph).
-
-registration → 기타물품: verification / 그 외: classification_complete → privacy → approval
-소분류 에이전트의 대분류 불일치 → revision(공통 예산 1회) → registration
-기본 경로에서는 대분류가 기타물품일 때만 최종 검증기를 호출한다.
-assemble(major_review=True)는 대분류 → 대분류 전용 검증 → 소분류 실험 경로다.
-approval에서 담당자 결정을 기다린다(interrupt).
-승인 / 수정후승인 → 게시 → END; 수정요청 → registration(별도 상한); 폐기 → END.
+"""기본: 원본 사진으로 Sol 동시분류·특징 추출 → 개인정보 마스킹 → 공개 설명문 → 승인.
+과거 평가 경로는 pipeline="legacy" 또는 명시적 검증 옵션으로만 실행한다.
 """
 import os
 import atexit
@@ -27,8 +21,13 @@ def after_approval(state):
     return {"revising": "registration", "revise_limit": "approval"}.get(state["status"], "end")
 
 
-def assemble(checkpointer=None, *, enable_verification=None, major_review=False):
-    """None: 기타물품만 검증(기본), True: 전체 검증, False: 검증 생략."""
+def assemble(checkpointer=None, *, enable_verification=None, major_review=False, pipeline="joint"):
+    """Default joint service flow; explicit legacy flags preserve old experiments."""
+    if pipeline not in {"joint", "legacy"}:
+        raise ValueError("Unknown pipeline")
+    if pipeline == "joint" and enable_verification is None and not major_review:
+        from agents.notice_pipeline import assemble as assemble_joint
+        return assemble_joint(checkpointer, approval=approval)
     if major_review:
         if enable_verification:
             raise ValueError("Choose either major-only review or legacy final verification")

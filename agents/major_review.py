@@ -13,7 +13,8 @@ from langgraph.graph import END, START, StateGraph
 from pydantic import BaseModel, Field, create_model
 
 from agents import nodes
-from agents.categories import CATEGORIES, template_for
+from agents.legacy_categories import CATEGORIES
+from agents.categories import template_for
 from agents.classification import MAJOR_GUIDES, MAJOR_PROMPT, SUBCATEGORY_GUIDES, MajorRoute
 from agents.retry_policy import can_revise, reserve_revision, revision_count
 from agents.state import NoticeState, handoff

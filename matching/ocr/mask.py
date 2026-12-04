@@ -1,4 +1,4 @@
-"""사진 속 개인정보 가리기 (하네스: VLM에 보내기 전에 코드가 항상 실행).
+"""사진 속 개인정보 가리기 (공개 정보 정리 단계에서 게시용 사본 생성).
 
 1) OCR(EasyOCR)로 글자를 찾고, 번호·이름처럼 보이는 칸을 검게 칠한다.
 2) 얼굴 검출(OpenCV YuNet)로 신분증 사진 속 얼굴을 검게 칠한다.
@@ -11,7 +11,7 @@ from threading import Lock
 from mcp_server.client import mask                # 번호 모양은 공고 가리기와 같은 규칙(휴대폰·카드·주민번호)
 
 MODELS = Path("data/models")                      # 모델 파일은 git에 안 올림 (data/는 .gitignore)
-FACE_MODEL = MODELS / "face_detection_yunet_2023mar.onnx"   # 없으면 얼굴 가리기는 건너뜀
+FACE_MODEL = MODELS / "face_detection_yunet_2026may.onnx"   # 없으면 얼굴 가리기는 건너뜀
 
 DIGITS = re.compile(r"\d[\d\s\-]{4,}\d")          # 숫자 6자리 이상: 면허번호·카드번호·여권번호 등
 # 카드·신분증일 때만: OCR이 카드번호를 4자리씩 쪼개 읽은 조각, 뒷면 CVC 3자리, 유효기간(12/28)
@@ -36,7 +36,8 @@ def reader():
         if _reader is None:
             import easyocr
 
-            _reader = easyocr.Reader(["ko", "en"], gpu=False, model_storage_directory=str(MODELS / "easyocr"))
+            _reader = easyocr.Reader(["ko", "en"], gpu=False, model_storage_directory=str(MODELS / "easyocr"),
+                                     user_network_directory=str(MODELS / "easyocr/user_network"), verbose=False)
         return _reader
 
 
@@ -63,12 +64,22 @@ def find_faces(cv2, img) -> list[list[int]]:
     return [[int(x), int(y), int(x + fw), int(y + fh)] for x, y, fw, fh in faces[:, :4]]
 
 
-def mask_photo(src: str) -> tuple[str, list[dict]]:
+def mask_photo(src: str, *, require_face_model: bool = False) -> tuple[str, list[dict]]:
     """반환: (가린 사진 경로, 찾은 항목 [{"kind": "번호"|"이름"|"얼굴", "text": 가린 글자, "box": [x1, y1, x2, y2]}, ...])
     검사한 사진을 메타데이터 없이 JPEG 사본으로 저장한다."""
-    import cv2
+    if require_face_model and not FACE_MODEL.is_file():
+        raise RuntimeError("얼굴 마스킹 모델이 없습니다: data/models/face_detection_yunet_2026may.onnx")
+    try:
+        import cv2
+        import easyocr
+    except ImportError as exc:
+        raise RuntimeError("사진 마스킹 의존성이 없습니다. requirements-ocr.txt를 설치하세요.") from exc
 
-    img = cv2.imread(src)
+    # Pillow supports Unicode Windows paths and all upload formats, including GIF.
+    import numpy as np
+    from PIL import Image, ImageOps
+    with Image.open(src) as source:
+        img = cv2.cvtColor(np.asarray(ImageOps.exif_transpose(source).convert("RGB")), cv2.COLOR_RGB2BGR)
     if img is None:
         raise ValueError("사진을 읽을 수 없습니다.")
 
@@ -80,12 +91,14 @@ def mask_photo(src: str) -> tuple[str, list[dict]]:
         if kind:
             xs, ys = [int(p[0]) for p in corners], [int(p[1]) for p in corners]
             found.append({"kind": kind, "text": text[:1] + "*" * (len(text) - 1),   # 기록에도 원문은 안 남김
-                          "box": [min(xs), min(ys), max(xs), max(ys)]})
+                          "box": [max(0, min(xs)-4), max(0, min(ys)-4), max(xs)+4, max(ys)+4]})
     found += [{"kind": "얼굴", "text": "", "box": box} for box in find_faces(cv2, img)]
     for f in found:
         x1, y1, x2, y2 = f["box"]
         cv2.rectangle(img, (x1, y1), (x2, y2), (0, 0, 0), thickness=-1)   # 흐리게 말고 검게 칠함 (복원 불가)
     out = str(Path(src).with_name(Path(src).stem + "_masked.jpg"))
-    if not cv2.imwrite(out, img):
+    ok, encoded = cv2.imencode(".jpg", img)
+    if not ok:
         raise OSError("가린 사진을 저장하지 못했습니다.")
+    Path(out).write_bytes(encoded.tobytes())
     return out, found

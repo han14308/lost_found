@@ -5,7 +5,7 @@ from unittest.mock import Mock
 
 os.environ.setdefault('OPENAI_API_KEY','unit-test-no-network')
 from pydantic import ValidationError
-from agents.categories import CATEGORIES
+from agents.legacy_categories import CATEGORIES
 from agents.classification import HierarchicalClassifier, MajorRoute, SUBCATEGORY_GUIDES, SPECIALIST_PROMPTS
 from agents.nodes import Extract
 

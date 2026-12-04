@@ -81,7 +81,7 @@ def list_drafts():
 
 @router.get("/drafts/{thread_id}/photo")
 def get_photo(thread_id: str):
-    """VLM에 보낸 사진(개인정보를 가린 것)만 돌려준다. 원본은 uploads/에 있어도 화면에 내보내지 않음."""
+    """공개 정보 정리 단계에서 만든 게시용 마스킹 사본만 돌려준다. 원본은 uploads/에 있어도 화면에 내보내지 않음."""
     path = jobs.JOBS.get(thread_id, {}).get("photo_path")
     if not path or not Path(path).exists():
         raise HTTPException(404, "사진이 없습니다.")

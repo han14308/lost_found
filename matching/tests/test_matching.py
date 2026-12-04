@@ -36,18 +36,18 @@ def notice(notes="없음", **fields):
 
 
 class MatchingTests(unittest.TestCase):
-    def test_merged_card_search_preserves_legacy_records(self):
+    def test_current_card_categories_stay_distinct(self):
         self.seed({
-            "card-old": notice(category="카드", sub_category="신용(체크)카드"),
-            "card-new": notice(category="카드", sub_category="카드"),
-            "card-other": notice(category="카드", sub_category="기타카드"),
+            "credit": notice(category="카드", sub_category="신용(체크)카드"),
+            "transit": notice(category="카드", sub_category="교통카드"),
+            "other": notice(category="카드", sub_category="기타카드"),
         })
-        with storage.connect(write=True) as db:
-            db.execute("UPDATE notices SET sub_category=? WHERE notice_id=?", ("신용(체크)카드", "card-old"))
-        candidates=storage.find_candidates("카드", "카드", BLACK)
-        self.assertEqual({r[0]['notice_id'] for r in candidates},{"card-old","card-new"})
-        self.assertTrue(all(r[0]['sub_category']=="카드" for r in candidates))
-        self.assertEqual(storage.classification("카드", "교통카드"),("카드","카드"))
+        candidates = storage.find_candidates("카드", "교통카드", BLACK)
+        self.assertEqual([r[0]["notice_id"] for r in candidates], ["transit"])
+        self.assertEqual(candidates[0][0]["sub_category"], "교통카드")
+        self.assertEqual(storage.classification("카드", "교통카드"), ("카드", "교통카드"))
+        self.assertEqual(storage.classification("전자기기", "노트북"), ("전자기기", "노트북"))
+        self.assertEqual(storage.classification("현금·유가증권", "통장"), ("현금·유가증권", "통장"))
 
     def setUp(self):
         self.enterContext(patch.dict("os.environ", {"DATABASE_URL": ""}))
@@ -228,7 +228,7 @@ class MatchingTests(unittest.TestCase):
         path = self.data / "checkpoints.sqlite"
         with SqliteSaver.from_conn_string(str(path)) as checkpointer:
             graph = assemble(checkpointer)
-            graph.update_state(config, state, as_node="privacy")
+            graph.update_state(config, state, as_node="public_writer")
             self.assertIn("__interrupt__", graph.invoke(None, config))
         self.assertFalse(storage.list_public_notices())
         jobs.update("thread", status="running", draft=draft, created=time.time())

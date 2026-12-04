@@ -4,7 +4,8 @@ from typing import Literal
 from langchain_core.messages import HumanMessage, SystemMessage
 from pydantic import BaseModel, Field, create_model
 
-from agents.categories import CATEGORIES, CLASSIFICATION_RULES, template_for
+from agents.legacy_categories import CATEGORIES, CLASSIFICATION_RULES
+from agents.categories import template_for
 
 
 MAJOR_GUIDES = {

@@ -13,6 +13,10 @@ class Feature(BaseModel):
 
 
 class NoticeState(TypedDict, total=False):
+    masking_status: str
+    masking_count: int
+    description_levels: dict[str, str]
+    description_status: str
     major_category: str                          # 독립 대분류 검증기의 후보 대분류
     major_review_decision: str                    # pending / accept / mismatch / uncertain
     report: dict                                  # 신고서: date, place, finder_name, category_main, category_sub, memo, checks

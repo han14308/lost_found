@@ -1,4 +1,4 @@
-"""Exercise default other-items-only verification through the actual graph."""
+"""Exercise legacy other-items-only verification through the actual graph."""
 import unittest
 from unittest.mock import patch
 from tests import test_bounded_classification as fixtures
@@ -13,7 +13,7 @@ class ConditionalVerificationTests(unittest.TestCase):
         self.fx.setUp()
         p = patch.object(retry_policy, 'ENABLE_MINOR_RECLASSIFICATION', False)
         p.start(); self.addCleanup(p.stop)
-        self.flow = graph.assemble(self.fx.saver)
+        self.flow = graph.assemble(self.fx.saver, pipeline="legacy")
 
     def routes(self, *majors):
         self.fx.classifier.router.invoke.side_effect = [MajorRoute(category=m, reason='물품 형태') for m in majors]
@@ -91,7 +91,7 @@ class ConditionalVerificationTests(unittest.TestCase):
         self.fx.verifier.invoke.return_value = self.fx.check('major')
         out = self.flow.invoke(self.fx.initial, self.fx.config, interrupt_after=['revision'])
         self.assertEqual(out['revision_count'], 1)
-        out = graph.assemble(self.fx.saver).invoke(None, self.fx.config)
+        out = graph.assemble(self.fx.saver, pipeline="legacy").invoke(None, self.fx.config)
         self.assertIn('__interrupt__', out)
         self.assertEqual(out['item']['category'], '서류')
         self.assertEqual(self.fx.calls(), (2, 2, 1))

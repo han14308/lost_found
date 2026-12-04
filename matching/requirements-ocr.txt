@@ -1,4 +1,4 @@
-# OCR 파트 전용. 서버 실행에는 없어도 됨 (없으면 사진 판독을 건너뜀)
-# 얼굴 가리기 모델: data/models/face_detection_yunet_2023mar.onnx (없으면 얼굴 가리기만 건너뜀)
+# 사진 등록의 필수 의존성. 마스킹 실패 시 게시용 초안 생성을 중단합니다. 분류·특징 추출에는 원본 사진을 사용합니다.
+# 얼굴 모델: data/models/face_detection_yunet_2026may.onnx 필수
 easyocr==1.7.2                     # torch는 easyocr이 같이 설치
 opencv-python-headless==5.1.0.95

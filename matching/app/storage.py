@@ -96,8 +96,6 @@ def dump(payload):
 def classification(category, sub_category):
     main_key, sub_key = embeddings.label_key(category), embeddings.label_key(sub_category)
     major = next((c for c in CATEGORIES if embeddings.label_key(c) == main_key), None)
-    if major == "카드" and sub_key in {embeddings.label_key(s) for s in LEGACY_CARD_SUBCATEGORIES}:
-        return major, "카드"
     minors = CATEGORIES[major] if major else {sub for subs in CATEGORIES.values() for sub in subs}
     minor = next((s for s in minors if embeddings.label_key(s) == sub_key), None)
     return major, minor
@@ -255,8 +253,6 @@ def get_public_notice(notice_id):
 
 def public_summary(notice):
     result = {key: notice[key] for key in SEARCH_FIELDS if key in notice}
-    if notice.get("category") == "카드" and notice.get("sub_category") in LEGACY_CARD_SUBCATEGORIES:
-        result["sub_category"] = "카드"
     for key in ("item_name", "place", "org"):
         result[key] = public_label(notice.get(key))
     result["features"] = embeddings.public_features(notice.get("features", {}))

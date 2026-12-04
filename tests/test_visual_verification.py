@@ -8,7 +8,7 @@ from unittest.mock import patch
 
 os.environ.setdefault('OPENAI_API_KEY', 'unit-test-no-network')
 from agents import nodes
-from agents.categories import CATEGORIES, CLASSIFICATION_RULES
+from agents.legacy_categories import CATEGORIES, CLASSIFICATION_RULES
 from agents.graph import after_verification
 
 

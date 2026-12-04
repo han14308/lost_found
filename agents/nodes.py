@@ -11,8 +11,9 @@ from langchain_openai import ChatOpenAI
 from langgraph.types import interrupt
 from pydantic import BaseModel, Field
 
-from agents.categories import (ALWAYS_PRIVATE, ALWAYS_VERIFY, CATEGORIES, CLASSIFICATION_RULES, COLORS, MODEL_CATEGORIES, NAME_EXAMPLES,
+from agents.categories import (ALWAYS_PRIVATE, ALWAYS_VERIFY, COLORS, MODEL_CATEGORIES, NAME_EXAMPLES,
                                handover_for, notice_text, template_for, color_label)
+from agents.legacy_categories import CATEGORIES, CLASSIFICATION_RULES
 from agents.classification import HierarchicalClassifier, MAJOR_PROMPT, SPECIALIST_PROMPTS, SUBCATEGORY_GUIDES
 from agents.retry_policy import can_revise, revision_count
 from agents.state import handoff
@@ -288,7 +289,7 @@ def build_draft(report, item, features, level):
                        "photo": report.get("photo_url", ""),
                        "owner": mask_name(features.get("명의자", "")) or "-",   # 분실자명: 처음·끝 글자만 (명의자 원문은 비공개)
                        "content": notice_text(org, report["date"], name, color, draft["public"])}   # 문장은 코드가 틀에 끼워 만듦
-    draft["handover"] = {"methods": handover_for(item["category"]), "questions": []}   # 수령 시 본인 확인 (질문은 privacy가 채움)
+    draft["handover"] = {"methods": handover_for(item["category"], item.get("sub_category", "")), "questions": []}   # 수령 시 본인 확인 (질문은 privacy가 채움)
     draft["notice"]["prepare"] = draft["handover"]["methods"]   # 공고에는 확인 방법만 (질문·답은 공개하지 않음)
     return draft
 
@@ -327,7 +328,7 @@ def approval(state):
         return {"status": "revising", "feedback": feedback, "revisions": state.get("revisions", 0) + 1,
                 "tries": 0, "problems": [], "revision_count": revision_count(state),
                 "revision_pending": False, "revision_target": "none", "classification_mismatch": False,
-                "handoffs": [handoff("approval", "registration_agent", "담당자 수정 요청: " + d.get("comment", ""))]}
+                "handoffs": [handoff("approval", "description_agent" if "description_levels" in state else "registration_agent", "담당자 수정 요청: " + d.get("comment", ""))]}
 
     return {"status": "discarded"}
 
