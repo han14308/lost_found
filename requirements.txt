@@ -9,4 +9,15 @@ python-dotenv==1.2.4
 fastapi==0.165.0
 uvicorn==0.54.0
 python-multipart==0.0.34
+pillow==13.0.0
 httpx==0.28.1
+
+# 카카오 분실물 접수 서버
+psycopg[binary]>=3.2,<4
+tzdata>=2025.2
+
+# develop와 공유하는 승인 대기 체크포인트
+langgraph-checkpoint-postgres==3.2.1
+
+pillow-heif==1.9.0
+langgraph-checkpoint-sqlite==3.1.3

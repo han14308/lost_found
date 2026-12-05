@@ -1,0 +1,6 @@
+# Local F1 inference. For CUDA, see docs/matching-search.md.
+torch==2.8.0
+torchvision==0.23.0
+transformers==4.57.6
+tokenizers==0.22.2
+safetensors==0.8.0

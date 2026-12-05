@@ -1,0 +1,6 @@
+# AI/MCP 없이 공공데이터 수집과 DB 조회만 실행할 때
+httpx==0.28.1
+python-dotenv==1.2.4
+Pillow==13.0.0
+fastapi==0.165.0
+uvicorn==0.54.0

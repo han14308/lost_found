@@ -1,0 +1,95 @@
+{
+  "items_per_run": 191,
+  "total_configurations": 4,
+  "same_images_labels": true,
+  "same_prompts_per_method": true,
+  "metric_policy": "20 gold-supported majors; 51 gold-supported qualified minor classes; all final candidates included.",
+  "rows": [
+    {
+      "model": "GPT-6 Luna",
+      "method": "기본",
+      "items": 191,
+      "major": {
+        "correct": 148,
+        "items": 191,
+        "accuracy": 0.774869109947644,
+        "macro_f1": 0.7339071290327134,
+        "supported_classes": 20
+      },
+      "joint": {
+        "correct": 123,
+        "items": 191,
+        "accuracy": 0.643979057591623,
+        "macro_f1": 0.5856941533412122,
+        "supported_classes": 51
+      },
+      "mean_seconds": 3.209659685863874,
+      "errors": 0
+    },
+    {
+      "model": "GPT-6 Luna",
+      "method": "제안",
+      "items": 191,
+      "major": {
+        "correct": 150,
+        "items": 191,
+        "accuracy": 0.7853403141361257,
+        "macro_f1": 0.7481539848703667,
+        "supported_classes": 20
+      },
+      "joint": {
+        "correct": 138,
+        "items": 191,
+        "accuracy": 0.7225130890052356,
+        "macro_f1": 0.6815898250154305,
+        "supported_classes": 51
+      },
+      "mean_seconds": 11.620748691099477,
+      "errors": 0
+    },
+    {
+      "model": "GPT-6 Sol",
+      "method": "기본",
+      "items": 191,
+      "major": {
+        "correct": 170,
+        "accuracy": 0.8900523560209425,
+        "macro_f1": 0.8642464690606454,
+        "supported_classes": 20
+      },
+      "joint": {
+        "correct": 150,
+        "accuracy": 0.7853403141361257,
+        "macro_f1": 0.7387919526327832,
+        "supported_classes": 51
+      },
+      "mean_seconds": 3.225267015706806,
+      "errors": 0
+    },
+    {
+      "model": "GPT-6 Sol",
+      "method": "제안",
+      "items": 191,
+      "major": {
+        "correct": 166,
+        "accuracy": 0.8691099476439791,
+        "macro_f1": 0.8514316180266341,
+        "supported_classes": 20
+      },
+      "joint": {
+        "correct": 151,
+        "accuracy": 0.7905759162303665,
+        "macro_f1": 0.7553827980298569,
+        "supported_classes": 51
+      },
+      "mean_seconds": 11.22823560209424,
+      "errors": 0
+    }
+  ],
+  "tokens_measured": false,
+  "source_annotations_sha256": "15c1bd003242df15580668cfa0d012a7e06d41ac0449ec618111d65a61583265",
+  "concurrency": {
+    "gpt-6-luna": 6,
+    "gpt-6-sol": 4
+  }
+}

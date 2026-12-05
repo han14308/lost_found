@@ -9,11 +9,13 @@ from mcp import Client, MCPError
 MCP_URL = "http://127.0.0.1:8801/mcp"
 
 
-def request(job):
+def request(job, timeout=None):
     """서버에 연결해 job(client)을 실행한다. 이벤트 루프가 이미 돌 수 있어 별도 스레드에서 실행."""
     async def connect_and_run():
-        async with Client(MCP_URL) as client:
-            return await job(client)
+        async def run():
+            async with Client(MCP_URL) as client:
+                return await job(client)
+        return await asyncio.wait_for(run(), timeout=timeout)
 
     with ThreadPoolExecutor(max_workers=1) as pool: # FastAPI 혹은 LangGraph에서 비동기가 돌 수 있을수 있는데 또 부르면 에러 날 수 있음. 그래서 새 일꾼 부름
         return pool.submit(asyncio.run, connect_and_run()).result()
@@ -33,8 +35,19 @@ def mask(text: str) -> str:
     return text
 
 
+def mask_name(name: str) -> str:
+    """화면에 보이는 사람 이름: 처음과 끝 글자만 남기고 가운데는 * (경찰민원24 '김*윤' 방식). 두 글자면 끝을 가림."""
+    name = (name or "").strip()
+    if len(name) <= 1:
+        return name
+    if len(name) == 2:
+        return name[0] + "*"
+    return name[0] + "*" * (len(name) - 2) + name[-1]
+
+
 # ---- 호출 허용 목록: 공고 게시는 승인 노드만 ----
 ALLOWED = {
+    "intake_agent": {"lookup_station"},
     "registration_agent": set(),
     "verification_agent": set(),
     "privacy_agent": set(),
@@ -58,11 +71,11 @@ def read_resource(uri: str) -> dict:
     return request(read)
 
 
-def call_tool(caller: str, tool: str, args: dict) -> dict:
+def call_tool(caller: str, tool: str, args: dict, timeout=None) -> dict:
     """허용 목록 확인 → Tool 호출 → 출력 가리기."""
     if not is_allowed(caller, tool):
         return {"ok": False, "text": f"차단: {caller}은(는) {tool}을(를) 호출할 수 없습니다.", "data": None}
-    result = request(lambda client: client.call_tool(tool, args))
+    result = request(lambda client: client.call_tool(tool, args), timeout=timeout)
     text = result.content[0].text
     if result.is_error:
         return {"ok": False, "text": text, "data": None}

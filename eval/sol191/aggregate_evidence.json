@@ -1,0 +1,2164 @@
+{
+  "model": "gpt-6-sol",
+  "items": 191,
+  "settings": {
+    "model": "gpt-6-sol",
+    "reasoning_effort": "none",
+    "temperature": 0,
+    "base_url": "https://api.openai.com/v1"
+  },
+  "taxonomy": {
+    "가방": [
+      "가방"
+    ],
+    "귀금속": [
+      "반지",
+      "목걸이",
+      "귀걸이",
+      "팔찌",
+      "기타"
+    ],
+    "시계": [
+      "일반시계",
+      "스마트워치"
+    ],
+    "도서용품": [
+      "학습서적",
+      "소설",
+      "컴퓨터서적",
+      "만화책",
+      "기타서적"
+    ],
+    "서류": [
+      "서류",
+      "통장",
+      "기타서류"
+    ],
+    "산업용품": [
+      "기타물품"
+    ],
+    "쇼핑백": [
+      "쇼핑백"
+    ],
+    "스포츠용품": [
+      "스포츠용품"
+    ],
+    "악기": [
+      "건반악기",
+      "관악기",
+      "타악기",
+      "현악기",
+      "기타악기"
+    ],
+    "유가증권": [
+      "어음",
+      "상품권",
+      "채권",
+      "기타"
+    ],
+    "의류": [
+      "일반의류",
+      "모자",
+      "신발"
+    ],
+    "자동차": [
+      "자동차열쇠",
+      "네비게이션",
+      "자동차번호판",
+      "임시번호판",
+      "자동차 헬멧",
+      "기타용품"
+    ],
+    "전자기기": [
+      "태블릿",
+      "무선이어폰",
+      "카메라",
+      "기타용품"
+    ],
+    "지갑": [
+      "지갑"
+    ],
+    "증명서": [
+      "신분증",
+      "면허증",
+      "여권",
+      "기타"
+    ],
+    "컴퓨터": [
+      "노트북",
+      "데스크톱",
+      "기타"
+    ],
+    "카드": [
+      "카드",
+      "기타카드"
+    ],
+    "현금": [
+      "현금",
+      "수표",
+      "외화",
+      "기타"
+    ],
+    "휴대폰": [
+      "휴대폰",
+      "기타통신기기"
+    ],
+    "기타물품": [
+      "안경",
+      "선글라스",
+      "우산",
+      "매장문화재",
+      "기타"
+    ]
+  },
+  "arms": {
+    "baseline": {
+      "per_class": {
+        "major": [
+          {
+            "label": "가방",
+            "support": 5,
+            "predicted": 6,
+            "true_positive": 4,
+            "f1": 0.7272727272727273
+          },
+          {
+            "label": "귀금속",
+            "support": 20,
+            "predicted": 20,
+            "true_positive": 19,
+            "f1": 0.95
+          },
+          {
+            "label": "기타물품",
+            "support": 21,
+            "predicted": 20,
+            "true_positive": 19,
+            "f1": 0.926829268292683
+          },
+          {
+            "label": "도서용품",
+            "support": 14,
+            "predicted": 15,
+            "true_positive": 14,
+            "f1": 0.9655172413793104
+          },
+          {
+            "label": "산업용품",
+            "support": 2,
+            "predicted": 2,
+            "true_positive": 2,
+            "f1": 1.0
+          },
+          {
+            "label": "서류",
+            "support": 14,
+            "predicted": 11,
+            "true_positive": 10,
+            "f1": 0.8
+          },
+          {
+            "label": "쇼핑백",
+            "support": 5,
+            "predicted": 3,
+            "true_positive": 3,
+            "f1": 0.75
+          },
+          {
+            "label": "스포츠용품",
+            "support": 3,
+            "predicted": 4,
+            "true_positive": 3,
+            "f1": 0.8571428571428571
+          },
+          {
+            "label": "시계",
+            "support": 10,
+            "predicted": 9,
+            "true_positive": 9,
+            "f1": 0.9473684210526315
+          },
+          {
+            "label": "악기",
+            "support": 9,
+            "predicted": 8,
+            "true_positive": 8,
+            "f1": 0.9411764705882353
+          },
+          {
+            "label": "유가증권",
+            "support": 6,
+            "predicted": 7,
+            "true_positive": 4,
+            "f1": 0.6153846153846154
+          },
+          {
+            "label": "의류",
+            "support": 14,
+            "predicted": 15,
+            "true_positive": 14,
+            "f1": 0.9655172413793104
+          },
+          {
+            "label": "자동차",
+            "support": 13,
+            "predicted": 14,
+            "true_positive": 13,
+            "f1": 0.9629629629629629
+          },
+          {
+            "label": "전자기기",
+            "support": 16,
+            "predicted": 16,
+            "true_positive": 16,
+            "f1": 1.0
+          },
+          {
+            "label": "증명서",
+            "support": 9,
+            "predicted": 7,
+            "true_positive": 6,
+            "f1": 0.75
+          },
+          {
+            "label": "지갑",
+            "support": 5,
+            "predicted": 5,
+            "true_positive": 4,
+            "f1": 0.8
+          },
+          {
+            "label": "카드",
+            "support": 9,
+            "predicted": 12,
+            "true_positive": 7,
+            "f1": 0.6666666666666666
+          },
+          {
+            "label": "컴퓨터",
+            "support": 7,
+            "predicted": 7,
+            "true_positive": 7,
+            "f1": 1.0
+          },
+          {
+            "label": "현금",
+            "support": 4,
+            "predicted": 4,
+            "true_positive": 3,
+            "f1": 0.75
+          },
+          {
+            "label": "휴대폰",
+            "support": 5,
+            "predicted": 6,
+            "true_positive": 5,
+            "f1": 0.9090909090909091
+          }
+        ],
+        "joint": [
+          {
+            "label": "가방 > 가방",
+            "support": 5,
+            "predicted": 6,
+            "true_positive": 4,
+            "f1": 0.7272727272727273
+          },
+          {
+            "label": "귀금속 > 귀걸이",
+            "support": 5,
+            "predicted": 5,
+            "true_positive": 4,
+            "f1": 0.8
+          },
+          {
+            "label": "귀금속 > 기타",
+            "support": 1,
+            "predicted": 0,
+            "true_positive": 0,
+            "f1": 0.0
+          },
+          {
+            "label": "귀금속 > 목걸이",
+            "support": 5,
+            "predicted": 6,
+            "true_positive": 5,
+            "f1": 0.9090909090909091
+          },
+          {
+            "label": "귀금속 > 반지",
+            "support": 5,
+            "predicted": 5,
+            "true_positive": 4,
+            "f1": 0.8
+          },
+          {
+            "label": "귀금속 > 팔찌",
+            "support": 4,
+            "predicted": 4,
+            "true_positive": 4,
+            "f1": 1.0
+          },
+          {
+            "label": "기타물품 > 기타",
+            "support": 5,
+            "predicted": 5,
+            "true_positive": 3,
+            "f1": 0.6
+          },
+          {
+            "label": "기타물품 > 매장문화재",
+            "support": 2,
+            "predicted": 1,
+            "true_positive": 1,
+            "f1": 0.6666666666666666
+          },
+          {
+            "label": "기타물품 > 선글라스",
+            "support": 4,
+            "predicted": 4,
+            "true_positive": 4,
+            "f1": 1.0
+          },
+          {
+            "label": "기타물품 > 안경",
+            "support": 5,
+            "predicted": 5,
+            "true_positive": 5,
+            "f1": 1.0
+          },
+          {
+            "label": "기타물품 > 우산",
+            "support": 5,
+            "predicted": 5,
+            "true_positive": 5,
+            "f1": 1.0
+          },
+          {
+            "label": "도서용품 > 기타서적",
+            "support": 5,
+            "predicted": 7,
+            "true_positive": 5,
+            "f1": 0.8333333333333334
+          },
+          {
+            "label": "도서용품 > 만화책",
+            "support": 3,
+            "predicted": 1,
+            "true_positive": 1,
+            "f1": 0.5
+          },
+          {
+            "label": "도서용품 > 소설",
+            "support": 2,
+            "predicted": 2,
+            "true_positive": 1,
+            "f1": 0.5
+          },
+          {
+            "label": "도서용품 > 학습서적",
+            "support": 4,
+            "predicted": 5,
+            "true_positive": 3,
+            "f1": 0.6666666666666666
+          },
+          {
+            "label": "산업용품 > 기타물품",
+            "support": 2,
+            "predicted": 2,
+            "true_positive": 2,
+            "f1": 1.0
+          },
+          {
+            "label": "서류 > 기타서류",
+            "support": 5,
+            "predicted": 2,
+            "true_positive": 1,
+            "f1": 0.2857142857142857
+          },
+          {
+            "label": "서류 > 서류",
+            "support": 4,
+            "predicted": 5,
+            "true_positive": 3,
+            "f1": 0.6666666666666666
+          },
+          {
+            "label": "서류 > 통장",
+            "support": 5,
+            "predicted": 4,
+            "true_positive": 3,
+            "f1": 0.6666666666666666
+          },
+          {
+            "label": "쇼핑백 > 쇼핑백",
+            "support": 5,
+            "predicted": 3,
+            "true_positive": 3,
+            "f1": 0.75
+          },
+          {
+            "label": "스포츠용품 > 스포츠용품",
+            "support": 3,
+            "predicted": 4,
+            "true_positive": 3,
+            "f1": 0.8571428571428571
+          },
+          {
+            "label": "시계 > 스마트워치",
+            "support": 6,
+            "predicted": 6,
+            "true_positive": 6,
+            "f1": 1.0
+          },
+          {
+            "label": "시계 > 일반시계",
+            "support": 4,
+            "predicted": 3,
+            "true_positive": 3,
+            "f1": 0.8571428571428571
+          },
+          {
+            "label": "악기 > 건반악기",
+            "support": 1,
+            "predicted": 1,
+            "true_positive": 1,
+            "f1": 1.0
+          },
+          {
+            "label": "악기 > 관악기",
+            "support": 3,
+            "predicted": 2,
+            "true_positive": 2,
+            "f1": 0.8
+          },
+          {
+            "label": "악기 > 타악기",
+            "support": 2,
+            "predicted": 2,
+            "true_positive": 2,
+            "f1": 1.0
+          },
+          {
+            "label": "악기 > 현악기",
+            "support": 3,
+            "predicted": 3,
+            "true_positive": 3,
+            "f1": 1.0
+          },
+          {
+            "label": "유가증권 > 기타",
+            "support": 1,
+            "predicted": 1,
+            "true_positive": 0,
+            "f1": 0.0
+          },
+          {
+            "label": "유가증권 > 상품권",
+            "support": 5,
+            "predicted": 6,
+            "true_positive": 3,
+            "f1": 0.5454545454545454
+          },
+          {
+            "label": "의류 > 모자",
+            "support": 5,
+            "predicted": 3,
+            "true_positive": 3,
+            "f1": 0.75
+          },
+          {
+            "label": "의류 > 신발",
+            "support": 4,
+            "predicted": 4,
+            "true_positive": 4,
+            "f1": 1.0
+          },
+          {
+            "label": "의류 > 일반의류",
+            "support": 5,
+            "predicted": 8,
+            "true_positive": 5,
+            "f1": 0.7692307692307693
+          },
+          {
+            "label": "자동차 > 네비게이션",
+            "support": 1,
+            "predicted": 1,
+            "true_positive": 1,
+            "f1": 1.0
+          },
+          {
+            "label": "자동차 > 자동차 헬멧",
+            "support": 2,
+            "predicted": 2,
+            "true_positive": 2,
+            "f1": 1.0
+          },
+          {
+            "label": "자동차 > 자동차번호판",
+            "support": 5,
+            "predicted": 5,
+            "true_positive": 5,
+            "f1": 1.0
+          },
+          {
+            "label": "자동차 > 자동차열쇠",
+            "support": 5,
+            "predicted": 6,
+            "true_positive": 5,
+            "f1": 0.9090909090909091
+          },
+          {
+            "label": "전자기기 > 기타용품",
+            "support": 4,
+            "predicted": 3,
+            "true_positive": 2,
+            "f1": 0.5714285714285714
+          },
+          {
+            "label": "전자기기 > 무선이어폰",
+            "support": 5,
+            "predicted": 6,
+            "true_positive": 4,
+            "f1": 0.7272727272727273
+          },
+          {
+            "label": "전자기기 > 카메라",
+            "support": 2,
+            "predicted": 2,
+            "true_positive": 2,
+            "f1": 1.0
+          },
+          {
+            "label": "전자기기 > 태블릿",
+            "support": 5,
+            "predicted": 5,
+            "true_positive": 5,
+            "f1": 1.0
+          },
+          {
+            "label": "증명서 > 면허증",
+            "support": 1,
+            "predicted": 0,
+            "true_positive": 0,
+            "f1": 0.0
+          },
+          {
+            "label": "증명서 > 신분증",
+            "support": 4,
+            "predicted": 2,
+            "true_positive": 1,
+            "f1": 0.3333333333333333
+          },
+          {
+            "label": "증명서 > 여권",
+            "support": 4,
+            "predicted": 5,
+            "true_positive": 4,
+            "f1": 0.8888888888888888
+          },
+          {
+            "label": "지갑 > 지갑",
+            "support": 5,
+            "predicted": 5,
+            "true_positive": 4,
+            "f1": 0.8
+          },
+          {
+            "label": "카드 > 기타카드",
+            "support": 4,
+            "predicted": 0,
+            "true_positive": 0,
+            "f1": 0.0
+          },
+          {
+            "label": "카드 > 카드",
+            "support": 5,
+            "predicted": 12,
+            "true_positive": 5,
+            "f1": 0.5882352941176471
+          },
+          {
+            "label": "컴퓨터 > 노트북",
+            "support": 6,
+            "predicted": 6,
+            "true_positive": 6,
+            "f1": 1.0
+          },
+          {
+            "label": "컴퓨터 > 데스크톱",
+            "support": 1,
+            "predicted": 1,
+            "true_positive": 1,
+            "f1": 1.0
+          },
+          {
+            "label": "현금 > 수표",
+            "support": 3,
+            "predicted": 1,
+            "true_positive": 1,
+            "f1": 0.5
+          },
+          {
+            "label": "현금 > 현금",
+            "support": 1,
+            "predicted": 3,
+            "true_positive": 1,
+            "f1": 0.5
+          },
+          {
+            "label": "휴대폰 > 휴대폰",
+            "support": 5,
+            "predicted": 6,
+            "true_positive": 5,
+            "f1": 0.9090909090909091
+          }
+        ]
+      },
+      "major_confusion": {
+        "rows": [
+          "가방",
+          "귀금속",
+          "시계",
+          "도서용품",
+          "서류",
+          "산업용품",
+          "쇼핑백",
+          "스포츠용품",
+          "악기",
+          "유가증권",
+          "의류",
+          "자동차",
+          "전자기기",
+          "지갑",
+          "증명서",
+          "컴퓨터",
+          "카드",
+          "현금",
+          "휴대폰",
+          "기타물품"
+        ],
+        "columns": [
+          "가방",
+          "귀금속",
+          "시계",
+          "도서용품",
+          "서류",
+          "산업용품",
+          "쇼핑백",
+          "스포츠용품",
+          "악기",
+          "유가증권",
+          "의류",
+          "자동차",
+          "전자기기",
+          "지갑",
+          "증명서",
+          "컴퓨터",
+          "카드",
+          "현금",
+          "휴대폰",
+          "기타물품",
+          "예측 실패"
+        ],
+        "counts": [
+          [
+            4,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            1,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0
+          ],
+          [
+            0,
+            19,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            1,
+            0
+          ],
+          [
+            0,
+            0,
+            9,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            1,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0
+          ],
+          [
+            0,
+            0,
+            0,
+            14,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0
+          ],
+          [
+            0,
+            1,
+            0,
+            1,
+            10,
+            0,
+            0,
+            0,
+            0,
+            1,
+            0,
+            0,
+            0,
+            0,
+            1,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0
+          ],
+          [
+            0,
+            0,
+            0,
+            0,
+            0,
+            2,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0
+          ],
+          [
+            1,
+            0,
+            0,
+            0,
+            0,
+            0,
+            3,
+            0,
+            0,
+            0,
+            1,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0
+          ],
+          [
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            3,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0
+          ],
+          [
+            1,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            8,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0
+          ],
+          [
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            4,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            1,
+            1,
+            0,
+            0,
+            0
+          ],
+          [
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            14,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0
+          ],
+          [
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            13,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0
+          ],
+          [
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            16,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0
+          ],
+          [
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            4,
+            0,
+            0,
+            0,
+            0,
+            1,
+            0,
+            0
+          ],
+          [
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            6,
+            0,
+            3,
+            0,
+            0,
+            0,
+            0
+          ],
+          [
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            7,
+            0,
+            0,
+            0,
+            0,
+            0
+          ],
+          [
+            0,
+            0,
+            0,
+            0,
+            1,
+            0,
+            0,
+            0,
+            0,
+            1,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            7,
+            0,
+            0,
+            0,
+            0
+          ],
+          [
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            1,
+            3,
+            0,
+            0,
+            0
+          ],
+          [
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            5,
+            0,
+            0
+          ],
+          [
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            1,
+            0,
+            1,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            19,
+            0
+          ]
+        ]
+      }
+    },
+    "proposed": {
+      "per_class": {
+        "major": [
+          {
+            "label": "가방",
+            "support": 5,
+            "predicted": 6,
+            "true_positive": 4,
+            "f1": 0.7272727272727273
+          },
+          {
+            "label": "귀금속",
+            "support": 20,
+            "predicted": 18,
+            "true_positive": 18,
+            "f1": 0.9473684210526315
+          },
+          {
+            "label": "기타물품",
+            "support": 21,
+            "predicted": 25,
+            "true_positive": 19,
+            "f1": 0.8260869565217391
+          },
+          {
+            "label": "도서용품",
+            "support": 14,
+            "predicted": 13,
+            "true_positive": 13,
+            "f1": 0.9629629629629629
+          },
+          {
+            "label": "산업용품",
+            "support": 2,
+            "predicted": 2,
+            "true_positive": 2,
+            "f1": 1.0
+          },
+          {
+            "label": "서류",
+            "support": 14,
+            "predicted": 14,
+            "true_positive": 11,
+            "f1": 0.7857142857142857
+          },
+          {
+            "label": "쇼핑백",
+            "support": 5,
+            "predicted": 3,
+            "true_positive": 3,
+            "f1": 0.75
+          },
+          {
+            "label": "스포츠용품",
+            "support": 3,
+            "predicted": 3,
+            "true_positive": 2,
+            "f1": 0.6666666666666666
+          },
+          {
+            "label": "시계",
+            "support": 10,
+            "predicted": 11,
+            "true_positive": 9,
+            "f1": 0.8571428571428571
+          },
+          {
+            "label": "악기",
+            "support": 9,
+            "predicted": 8,
+            "true_positive": 8,
+            "f1": 0.9411764705882353
+          },
+          {
+            "label": "유가증권",
+            "support": 6,
+            "predicted": 4,
+            "true_positive": 3,
+            "f1": 0.6
+          },
+          {
+            "label": "의류",
+            "support": 14,
+            "predicted": 16,
+            "true_positive": 14,
+            "f1": 0.9333333333333333
+          },
+          {
+            "label": "자동차",
+            "support": 13,
+            "predicted": 10,
+            "true_positive": 10,
+            "f1": 0.8695652173913043
+          },
+          {
+            "label": "전자기기",
+            "support": 16,
+            "predicted": 16,
+            "true_positive": 15,
+            "f1": 0.9375
+          },
+          {
+            "label": "증명서",
+            "support": 9,
+            "predicted": 7,
+            "true_positive": 7,
+            "f1": 0.875
+          },
+          {
+            "label": "지갑",
+            "support": 5,
+            "predicted": 5,
+            "true_positive": 4,
+            "f1": 0.8
+          },
+          {
+            "label": "카드",
+            "support": 9,
+            "predicted": 14,
+            "true_positive": 9,
+            "f1": 0.782608695652174
+          },
+          {
+            "label": "컴퓨터",
+            "support": 7,
+            "predicted": 7,
+            "true_positive": 7,
+            "f1": 1.0
+          },
+          {
+            "label": "현금",
+            "support": 4,
+            "predicted": 3,
+            "true_positive": 3,
+            "f1": 0.8571428571428571
+          },
+          {
+            "label": "휴대폰",
+            "support": 5,
+            "predicted": 6,
+            "true_positive": 5,
+            "f1": 0.9090909090909091
+          }
+        ],
+        "joint": [
+          {
+            "label": "가방 > 가방",
+            "support": 5,
+            "predicted": 6,
+            "true_positive": 4,
+            "f1": 0.7272727272727273
+          },
+          {
+            "label": "귀금속 > 귀걸이",
+            "support": 5,
+            "predicted": 4,
+            "true_positive": 4,
+            "f1": 0.8888888888888888
+          },
+          {
+            "label": "귀금속 > 기타",
+            "support": 1,
+            "predicted": 2,
+            "true_positive": 1,
+            "f1": 0.6666666666666666
+          },
+          {
+            "label": "귀금속 > 목걸이",
+            "support": 5,
+            "predicted": 5,
+            "true_positive": 5,
+            "f1": 1.0
+          },
+          {
+            "label": "귀금속 > 반지",
+            "support": 5,
+            "predicted": 4,
+            "true_positive": 4,
+            "f1": 0.8888888888888888
+          },
+          {
+            "label": "귀금속 > 팔찌",
+            "support": 4,
+            "predicted": 3,
+            "true_positive": 3,
+            "f1": 0.8571428571428571
+          },
+          {
+            "label": "기타물품 > 기타",
+            "support": 5,
+            "predicted": 11,
+            "true_positive": 3,
+            "f1": 0.375
+          },
+          {
+            "label": "기타물품 > 매장문화재",
+            "support": 2,
+            "predicted": 0,
+            "true_positive": 0,
+            "f1": 0.0
+          },
+          {
+            "label": "기타물품 > 선글라스",
+            "support": 4,
+            "predicted": 4,
+            "true_positive": 4,
+            "f1": 1.0
+          },
+          {
+            "label": "기타물품 > 안경",
+            "support": 5,
+            "predicted": 5,
+            "true_positive": 5,
+            "f1": 1.0
+          },
+          {
+            "label": "기타물품 > 우산",
+            "support": 5,
+            "predicted": 5,
+            "true_positive": 5,
+            "f1": 1.0
+          },
+          {
+            "label": "도서용품 > 기타서적",
+            "support": 5,
+            "predicted": 7,
+            "true_positive": 5,
+            "f1": 0.8333333333333334
+          },
+          {
+            "label": "도서용품 > 만화책",
+            "support": 3,
+            "predicted": 2,
+            "true_positive": 2,
+            "f1": 0.8
+          },
+          {
+            "label": "도서용품 > 소설",
+            "support": 2,
+            "predicted": 2,
+            "true_positive": 1,
+            "f1": 0.5
+          },
+          {
+            "label": "도서용품 > 학습서적",
+            "support": 4,
+            "predicted": 2,
+            "true_positive": 2,
+            "f1": 0.6666666666666666
+          },
+          {
+            "label": "산업용품 > 기타물품",
+            "support": 2,
+            "predicted": 2,
+            "true_positive": 2,
+            "f1": 1.0
+          },
+          {
+            "label": "서류 > 기타서류",
+            "support": 5,
+            "predicted": 7,
+            "true_positive": 3,
+            "f1": 0.5
+          },
+          {
+            "label": "서류 > 서류",
+            "support": 4,
+            "predicted": 3,
+            "true_positive": 1,
+            "f1": 0.2857142857142857
+          },
+          {
+            "label": "서류 > 통장",
+            "support": 5,
+            "predicted": 4,
+            "true_positive": 3,
+            "f1": 0.6666666666666666
+          },
+          {
+            "label": "쇼핑백 > 쇼핑백",
+            "support": 5,
+            "predicted": 3,
+            "true_positive": 3,
+            "f1": 0.75
+          },
+          {
+            "label": "스포츠용품 > 스포츠용품",
+            "support": 3,
+            "predicted": 3,
+            "true_positive": 2,
+            "f1": 0.6666666666666666
+          },
+          {
+            "label": "시계 > 스마트워치",
+            "support": 6,
+            "predicted": 7,
+            "true_positive": 6,
+            "f1": 0.9230769230769231
+          },
+          {
+            "label": "시계 > 일반시계",
+            "support": 4,
+            "predicted": 4,
+            "true_positive": 3,
+            "f1": 0.75
+          },
+          {
+            "label": "악기 > 건반악기",
+            "support": 1,
+            "predicted": 1,
+            "true_positive": 1,
+            "f1": 1.0
+          },
+          {
+            "label": "악기 > 관악기",
+            "support": 3,
+            "predicted": 2,
+            "true_positive": 2,
+            "f1": 0.8
+          },
+          {
+            "label": "악기 > 타악기",
+            "support": 2,
+            "predicted": 2,
+            "true_positive": 2,
+            "f1": 1.0
+          },
+          {
+            "label": "악기 > 현악기",
+            "support": 3,
+            "predicted": 3,
+            "true_positive": 3,
+            "f1": 1.0
+          },
+          {
+            "label": "유가증권 > 기타",
+            "support": 1,
+            "predicted": 1,
+            "true_positive": 0,
+            "f1": 0.0
+          },
+          {
+            "label": "유가증권 > 상품권",
+            "support": 5,
+            "predicted": 3,
+            "true_positive": 2,
+            "f1": 0.5
+          },
+          {
+            "label": "의류 > 모자",
+            "support": 5,
+            "predicted": 4,
+            "true_positive": 4,
+            "f1": 0.8888888888888888
+          },
+          {
+            "label": "의류 > 신발",
+            "support": 4,
+            "predicted": 4,
+            "true_positive": 4,
+            "f1": 1.0
+          },
+          {
+            "label": "의류 > 일반의류",
+            "support": 5,
+            "predicted": 8,
+            "true_positive": 5,
+            "f1": 0.7692307692307693
+          },
+          {
+            "label": "자동차 > 네비게이션",
+            "support": 1,
+            "predicted": 0,
+            "true_positive": 0,
+            "f1": 0.0
+          },
+          {
+            "label": "자동차 > 자동차 헬멧",
+            "support": 2,
+            "predicted": 2,
+            "true_positive": 2,
+            "f1": 1.0
+          },
+          {
+            "label": "자동차 > 자동차번호판",
+            "support": 5,
+            "predicted": 5,
+            "true_positive": 5,
+            "f1": 1.0
+          },
+          {
+            "label": "자동차 > 자동차열쇠",
+            "support": 5,
+            "predicted": 3,
+            "true_positive": 3,
+            "f1": 0.75
+          },
+          {
+            "label": "전자기기 > 기타용품",
+            "support": 4,
+            "predicted": 5,
+            "true_positive": 4,
+            "f1": 0.8888888888888888
+          },
+          {
+            "label": "전자기기 > 무선이어폰",
+            "support": 5,
+            "predicted": 4,
+            "true_positive": 4,
+            "f1": 0.8888888888888888
+          },
+          {
+            "label": "전자기기 > 카메라",
+            "support": 2,
+            "predicted": 2,
+            "true_positive": 2,
+            "f1": 1.0
+          },
+          {
+            "label": "전자기기 > 태블릿",
+            "support": 5,
+            "predicted": 5,
+            "true_positive": 5,
+            "f1": 1.0
+          },
+          {
+            "label": "증명서 > 면허증",
+            "support": 1,
+            "predicted": 0,
+            "true_positive": 0,
+            "f1": 0.0
+          },
+          {
+            "label": "증명서 > 신분증",
+            "support": 4,
+            "predicted": 3,
+            "true_positive": 2,
+            "f1": 0.5714285714285714
+          },
+          {
+            "label": "증명서 > 여권",
+            "support": 4,
+            "predicted": 4,
+            "true_positive": 4,
+            "f1": 1.0
+          },
+          {
+            "label": "지갑 > 지갑",
+            "support": 5,
+            "predicted": 5,
+            "true_positive": 4,
+            "f1": 0.8
+          },
+          {
+            "label": "카드 > 기타카드",
+            "support": 4,
+            "predicted": 7,
+            "true_positive": 3,
+            "f1": 0.5454545454545454
+          },
+          {
+            "label": "카드 > 카드",
+            "support": 5,
+            "predicted": 7,
+            "true_positive": 4,
+            "f1": 0.6666666666666666
+          },
+          {
+            "label": "컴퓨터 > 노트북",
+            "support": 6,
+            "predicted": 6,
+            "true_positive": 6,
+            "f1": 1.0
+          },
+          {
+            "label": "컴퓨터 > 데스크톱",
+            "support": 1,
+            "predicted": 1,
+            "true_positive": 1,
+            "f1": 1.0
+          },
+          {
+            "label": "현금 > 수표",
+            "support": 3,
+            "predicted": 2,
+            "true_positive": 2,
+            "f1": 0.8
+          },
+          {
+            "label": "현금 > 현금",
+            "support": 1,
+            "predicted": 1,
+            "true_positive": 1,
+            "f1": 1.0
+          },
+          {
+            "label": "휴대폰 > 휴대폰",
+            "support": 5,
+            "predicted": 6,
+            "true_positive": 5,
+            "f1": 0.9090909090909091
+          }
+        ]
+      },
+      "major_confusion": {
+        "rows": [
+          "가방",
+          "귀금속",
+          "시계",
+          "도서용품",
+          "서류",
+          "산업용품",
+          "쇼핑백",
+          "스포츠용품",
+          "악기",
+          "유가증권",
+          "의류",
+          "자동차",
+          "전자기기",
+          "지갑",
+          "증명서",
+          "컴퓨터",
+          "카드",
+          "현금",
+          "휴대폰",
+          "기타물품"
+        ],
+        "columns": [
+          "가방",
+          "귀금속",
+          "시계",
+          "도서용품",
+          "서류",
+          "산업용품",
+          "쇼핑백",
+          "스포츠용품",
+          "악기",
+          "유가증권",
+          "의류",
+          "자동차",
+          "전자기기",
+          "지갑",
+          "증명서",
+          "컴퓨터",
+          "카드",
+          "현금",
+          "휴대폰",
+          "기타물품",
+          "예측 실패"
+        ],
+        "counts": [
+          [
+            4,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            1,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0
+          ],
+          [
+            0,
+            18,
+            1,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            1,
+            0
+          ],
+          [
+            0,
+            0,
+            9,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            1,
+            0
+          ],
+          [
+            0,
+            0,
+            0,
+            13,
+            1,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0
+          ],
+          [
+            0,
+            0,
+            0,
+            0,
+            11,
+            0,
+            0,
+            0,
+            0,
+            1,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            1,
+            0,
+            0,
+            1,
+            0
+          ],
+          [
+            0,
+            0,
+            0,
+            0,
+            0,
+            2,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0
+          ],
+          [
+            1,
+            0,
+            0,
+            0,
+            0,
+            0,
+            3,
+            0,
+            0,
+            0,
+            1,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0
+          ],
+          [
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            2,
+            0,
+            0,
+            1,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0
+          ],
+          [
+            1,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            8,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0
+          ],
+          [
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            3,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            2,
+            0,
+            1,
+            0,
+            0
+          ],
+          [
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            14,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0
+          ],
+          [
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            10,
+            1,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            2,
+            0
+          ],
+          [
+            0,
+            0,
+            1,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            15,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0
+          ],
+          [
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            4,
+            0,
+            0,
+            0,
+            0,
+            0,
+            1,
+            0
+          ],
+          [
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            7,
+            0,
+            2,
+            0,
+            0,
+            0,
+            0
+          ],
+          [
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            7,
+            0,
+            0,
+            0,
+            0,
+            0
+          ],
+          [
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            9,
+            0,
+            0,
+            0,
+            0
+          ],
+          [
+            0,
+            0,
+            0,
+            0,
+            1,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            3,
+            0,
+            0,
+            0
+          ],
+          [
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            5,
+            0,
+            0
+          ],
+          [
+            0,
+            0,
+            0,
+            0,
+            1,
+            0,
+            0,
+            1,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            19,
+            0
+          ]
+        ]
+      }
+    }
+  },
+  "protocol_hashes": {
+    "prompts.json": "1d21e42fb25bae020a42e7acc2585cbbe43027299a386b3e507fcb980640e524",
+    "taxonomy.json": "699b40f0096274404cfa5b908c68a3b1e0b717498d5970abb1db9ea210527bef",
+    "agents/categories.py": "2ef5f16be135d96330f4638bccd04bebfe5c6dc98420c6fa3555707ed5424122",
+    "agents/classification.py": "7a95cafef81ad71bbfb82a142d4d35d70ecf443a640820a4e9b19f1bf698ca8b",
+    "agents/graph.py": "1cc08c9bb66ed638edc9bb3f642a99a53d2a01f214fa357c0205ae9278dffb86",
+    "agents/lost_intake.py": "908c16f016c0a76c16313949f6c7645f909c464dd000fcd1112e87f97d1b257c",
+    "agents/lost_schema.py": "3635eb991f651ca547e1e72d9b7c0cc621c6f78648b0d32dd1fe45dd1e3702e5",
+    "agents/major_review.py": "95eaea24f2e87d25d0f37d22342aceb23965815a38aa120a86e7908f0633b687",
+    "agents/nodes.py": "bbc27153de3fb7db4c09ad34301edf6c464f804416ab688ee3e17faa559b9df6",
+    "agents/retry_policy.py": "bbf009e8a2d4d2a20ace59fd9234a841beea9ca1839f66d9f56cd05f568d43d9",
+    "agents/search_input.py": "fe3a430e8533152ca5de7c5589c192d7649d882bbc9ea3947f82fb1b43cd420d",
+    "agents/state.py": "a1fdf3724bfbba4b269dfe9908d902e9ccf1048bde7e783e6b0cb0c3a8b3ea43",
+    "mcp_server/client.py": "53d2f354a00ff92818f7e16773ac915e5e530a8be050bd36249e3c85ea82f165",
+    "mcp_server/lost_mcp.py": "93e75461d164eaa27101a33ef5a681ebf63063d199b8c1e6956a5b24e64e7db9",
+    "mcp_server/subway.py": "36d354848e31d797423499d77b4d30dfdc9d01ddba5a30c1ded87c523259725e",
+    "ocr/mask.py": "b4b4b6212bcd335e3fe7e310807c07ac106e044eae2f11971364a58079ea61e0",
+    "ocr/__init__.py": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+  },
+  "annotations_sha256": "15c1bd003242df15580668cfa0d012a7e06d41ac0449ec618111d65a61583265"
+}

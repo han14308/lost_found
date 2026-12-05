@@ -24,3 +24,13 @@ ARCHITECTURE.md
 *.pth
 data/
 runs/
+photos/
+# 로컬 검색 모델·데이터
+.env.*
+!.env.example
+*.safetensors
+*.gguf
+*.sqlite
+*.sqlite-*
+outputs/
+check/

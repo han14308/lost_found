@@ -1,0 +1,6 @@
+# 분석(analysis/) 전용. 서버 실행에는 필요 없음
+# 임베딩 모델 BAAI/bge-m3 는 처음 실행할 때 ~/.cache/huggingface 에 받음 (약 4GB)
+sentence-transformers==6.3.0
+umap-learn==0.6.0
+scikit-learn==1.9.1
+matplotlib==3.11.2

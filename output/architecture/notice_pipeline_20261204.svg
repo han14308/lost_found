@@ -1,0 +1,87 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="2400" height="1350" viewBox="0 0 2400 1350">
+<rect width="2400" height="1350" fill="#F6F8FC"/>
+<text x="100" y="77" dominant-baseline="text-before-edge" font-family="Malgun Gothic, sans-serif" font-size="64" font-weight="700" fill="#172B4D">습득물 공고 등록 구조</text>
+<text x="103" y="169" dominant-baseline="text-before-edge" font-family="Malgun Gothic, sans-serif" font-size="31" font-weight="400" fill="#536782">원본 사진으로 분류·특징 추출 → 공개 단계에서 마스킹 → 담당자 승인 후 게시</text>
+<text x="104" y="263" dominant-baseline="text-before-edge" font-family="Malgun Gothic, sans-serif" font-size="25" font-weight="700" fill="#172B4D">분류·설명문 처리</text>
+<rect x="100" y="330" width="280" height="290" rx="22" fill="#FFFFFF" stroke="#DCE4EF" stroke-width="2"/>
+<rect x="124" y="355" width="232" height="45" rx="10" fill="#6A7C95" stroke="#6A7C95" stroke-width="2"/>
+<text x="139" y="362" dominant-baseline="text-before-edge" font-family="Malgun Gothic, sans-serif" font-size="22" font-weight="700" fill="#FFFFFF">INPUT</text>
+<text x="128" y="425" dominant-baseline="text-before-edge" font-family="Malgun Gothic, sans-serif" font-size="34" font-weight="700" fill="#172B4D">원본 사진</text>
+<text x="128" y="490" dominant-baseline="text-before-edge" font-family="Malgun Gothic, sans-serif" font-size="25" font-weight="400" fill="#536782">업로드 이미지</text>
+<text x="128" y="530" dominant-baseline="text-before-edge" font-family="Malgun Gothic, sans-serif" font-size="25" font-weight="400" fill="#536782">Sol·Luna에 입력</text>
+<rect x="450" y="330" width="390" height="290" rx="22" fill="#FFFFFF" stroke="#DCE4EF" stroke-width="2"/>
+<rect x="474" y="355" width="342" height="45" rx="10" fill="#2764DC" stroke="#2764DC" stroke-width="2"/>
+<text x="489" y="362" dominant-baseline="text-before-edge" font-family="Malgun Gothic, sans-serif" font-size="22" font-weight="700" fill="#FFFFFF">01  /  SOL · 1회</text>
+<text x="478" y="425" dominant-baseline="text-before-edge" font-family="Malgun Gothic, sans-serif" font-size="34" font-weight="700" fill="#172B4D">대·소 동시분류</text>
+<text x="478" y="490" dominant-baseline="text-before-edge" font-family="Malgun Gothic, sans-serif" font-size="25" font-weight="400" fill="#536782">카테고리 + 조건</text>
+<text x="478" y="530" dominant-baseline="text-before-edge" font-family="Malgun Gothic, sans-serif" font-size="25" font-weight="400" fill="#536782">대분류·소분류 확정</text>
+<text x="478" y="570" dominant-baseline="text-before-edge" font-family="Malgun Gothic, sans-serif" font-size="25" font-weight="400" fill="#536782">reasoning: low</text>
+<rect x="910" y="330" width="390" height="290" rx="22" fill="#FFFFFF" stroke="#DCE4EF" stroke-width="2"/>
+<rect x="934" y="355" width="342" height="45" rx="10" fill="#087F82" stroke="#087F82" stroke-width="2"/>
+<text x="949" y="362" dominant-baseline="text-before-edge" font-family="Malgun Gothic, sans-serif" font-size="22" font-weight="700" fill="#FFFFFF">02  /  LUNA · 1회</text>
+<text x="938" y="425" dominant-baseline="text-before-edge" font-family="Malgun Gothic, sans-serif" font-size="34" font-weight="700" fill="#172B4D">특징 추출</text>
+<text x="938" y="490" dominant-baseline="text-before-edge" font-family="Malgun Gothic, sans-serif" font-size="25" font-weight="400" fill="#536782">원본 사진 + 확정 분류</text>
+<text x="938" y="530" dominant-baseline="text-before-edge" font-family="Malgun Gothic, sans-serif" font-size="25" font-weight="400" fill="#536782">물품명·색상·특징</text>
+<text x="938" y="570" dominant-baseline="text-before-edge" font-family="Malgun Gothic, sans-serif" font-size="25" font-weight="400" fill="#536782">분류 결과는 유지</text>
+<rect x="1370" y="330" width="390" height="290" rx="22" fill="#FFFFFF" stroke="#DCE4EF" stroke-width="2"/>
+<rect x="1394" y="355" width="342" height="45" rx="10" fill="#7555B6" stroke="#7555B6" stroke-width="2"/>
+<text x="1409" y="362" dominant-baseline="text-before-edge" font-family="Malgun Gothic, sans-serif" font-size="22" font-weight="700" fill="#FFFFFF">03  /  CODE</text>
+<text x="1398" y="425" dominant-baseline="text-before-edge" font-family="Malgun Gothic, sans-serif" font-size="34" font-weight="700" fill="#172B4D">개인정보 마스킹</text>
+<text x="1398" y="490" dominant-baseline="text-before-edge" font-family="Malgun Gothic, sans-serif" font-size="25" font-weight="400" fill="#536782">게시용 사진 가리기</text>
+<text x="1398" y="530" dominant-baseline="text-before-edge" font-family="Malgun Gothic, sans-serif" font-size="25" font-weight="400" fill="#536782">공개·본인확인용 구분</text>
+<text x="1398" y="570" dominant-baseline="text-before-edge" font-family="Malgun Gothic, sans-serif" font-size="25" font-weight="400" fill="#536782">비공개 정보 제외</text>
+<rect x="1830" y="330" width="430" height="290" rx="22" fill="#FFFFFF" stroke="#DCE4EF" stroke-width="2"/>
+<rect x="1854" y="355" width="382" height="45" rx="10" fill="#087F82" stroke="#087F82" stroke-width="2"/>
+<text x="1869" y="362" dominant-baseline="text-before-edge" font-family="Malgun Gothic, sans-serif" font-size="22" font-weight="700" fill="#FFFFFF">04  /  LUNA · 1회</text>
+<text x="1858" y="425" dominant-baseline="text-before-edge" font-family="Malgun Gothic, sans-serif" font-size="34" font-weight="700" fill="#172B4D">공개 설명문 작성</text>
+<text x="1858" y="490" dominant-baseline="text-before-edge" font-family="Malgun Gothic, sans-serif" font-size="25" font-weight="400" fill="#536782">공개 정보만 입력</text>
+<text x="1858" y="530" dominant-baseline="text-before-edge" font-family="Malgun Gothic, sans-serif" font-size="25" font-weight="400" fill="#536782">공고용 문장 작성</text>
+<text x="1858" y="570" dominant-baseline="text-before-edge" font-family="Malgun Gothic, sans-serif" font-size="25" font-weight="400" fill="#536782">분류 결과는 유지</text>
+<polyline points="388,475 440,475" fill="none" stroke="#8A9BB2" stroke-width="4"/>
+<polygon points="440,475 425.0,467.0 425.0,483.0" fill="#8A9BB2"/>
+<polyline points="848,475 900,475" fill="none" stroke="#8A9BB2" stroke-width="4"/>
+<polygon points="900,475 885.0,467.0 885.0,483.0" fill="#8A9BB2"/>
+<polyline points="1308,475 1360,475" fill="none" stroke="#8A9BB2" stroke-width="4"/>
+<polygon points="1360,475 1345.0,467.0 1345.0,483.0" fill="#8A9BB2"/>
+<polyline points="1768,475 1820,475" fill="none" stroke="#8A9BB2" stroke-width="4"/>
+<polygon points="1820,475 1805.0,467.0 1805.0,483.0" fill="#8A9BB2"/>
+<polyline points="2045,620 2045,840" fill="none" stroke="#8A9BB2" stroke-width="4"/>
+<polygon points="2045,840 2053.0,825.0 2037.0,825.0" fill="#8A9BB2"/>
+<text x="2070" y="715" dominant-baseline="text-before-edge" font-family="Malgun Gothic, sans-serif" font-size="25" font-weight="400" fill="#536782">초안 확인</text>
+<polyline points="1830,895 1800,895 1800,741 1105,741 1105,631" fill="none" stroke="#BA7B2A" stroke-width="3" stroke-dasharray="10 8"/>
+<polygon points="1105,631 1097.0,646.0 1113.0,646.0" fill="#BA7B2A"/>
+<text x="1114" y="684" dominant-baseline="text-before-edge" font-family="Malgun Gothic, sans-serif" font-size="26" font-weight="700" fill="#966021">수정 요청: 특징·설명 재작성, 분류 유지</text>
+<text x="104" y="794" dominant-baseline="text-before-edge" font-family="Malgun Gothic, sans-serif" font-size="25" font-weight="700" fill="#172B4D">승인·게시 처리</text>
+<rect x="1830" y="850" width="430" height="280" rx="22" fill="#FFFFFF" stroke="#DCE4EF" stroke-width="2"/>
+<rect x="1854" y="875" width="382" height="45" rx="10" fill="#B87126" stroke="#B87126" stroke-width="2"/>
+<text x="1869" y="882" dominant-baseline="text-before-edge" font-family="Malgun Gothic, sans-serif" font-size="22" font-weight="700" fill="#FFFFFF">05  /  HUMAN + CODE</text>
+<text x="1858" y="945" dominant-baseline="text-before-edge" font-family="Malgun Gothic, sans-serif" font-size="34" font-weight="700" fill="#172B4D">담당자 승인</text>
+<text x="1858" y="1010" dominant-baseline="text-before-edge" font-family="Malgun Gothic, sans-serif" font-size="25" font-weight="400" fill="#536782">마스킹 사진·초안 확인</text>
+<text x="1858" y="1050" dominant-baseline="text-before-edge" font-family="Malgun Gothic, sans-serif" font-size="25" font-weight="400" fill="#536782">approval 노드가 대기</text>
+<text x="1858" y="1090" dominant-baseline="text-before-edge" font-family="Malgun Gothic, sans-serif" font-size="25" font-weight="400" fill="#536782">폐기 선택 시 종료</text>
+<rect x="1370" y="850" width="390" height="280" rx="22" fill="#FFFFFF" stroke="#DCE4EF" stroke-width="2"/>
+<rect x="1394" y="875" width="342" height="45" rx="10" fill="#2C4A70" stroke="#2C4A70" stroke-width="2"/>
+<text x="1409" y="882" dominant-baseline="text-before-edge" font-family="Malgun Gothic, sans-serif" font-size="22" font-weight="700" fill="#FFFFFF">06  /  MCP TOOL</text>
+<text x="1398" y="945" dominant-baseline="text-before-edge" font-family="Malgun Gothic, sans-serif" font-size="34" font-weight="700" fill="#172B4D">publish_notice</text>
+<text x="1398" y="1010" dominant-baseline="text-before-edge" font-family="Malgun Gothic, sans-serif" font-size="25" font-weight="400" fill="#536782">호출 주체: approval</text>
+<text x="1398" y="1050" dominant-baseline="text-before-edge" font-family="Malgun Gothic, sans-serif" font-size="25" font-weight="400" fill="#536782">담당자 승인 후 호출</text>
+<text x="1398" y="1090" dominant-baseline="text-before-edge" font-family="Malgun Gothic, sans-serif" font-size="25" font-weight="400" fill="#536782">LLM의 자율 게시 없음</text>
+<polyline points="1820,990 1770,990" fill="none" stroke="#8A9BB2" stroke-width="4"/>
+<polygon points="1770,990 1785.0,998.0 1785.0,982.0" fill="#8A9BB2"/>
+<text x="1775" y="944" dominant-baseline="text-before-edge" font-family="Malgun Gothic, sans-serif" font-size="20" font-weight="700" fill="#966021">승인</text>
+<polyline points="1360,990 1310,990" fill="none" stroke="#8A9BB2" stroke-width="4"/>
+<polygon points="1310,990 1325.0,998.0 1325.0,982.0" fill="#8A9BB2"/>
+<rect x="450" y="850" width="850" height="280" rx="22" fill="#FFFFFF" stroke="#DCE4EF" stroke-width="2"/>
+<rect x="474" y="875" width="802" height="45" rx="10" fill="#2C4A70" stroke="#2C4A70" stroke-width="2"/>
+<text x="489" y="882" dominant-baseline="text-before-edge" font-family="Malgun Gothic, sans-serif" font-size="22" font-weight="700" fill="#FFFFFF">07  /  DATABASE</text>
+<text x="478" y="945" dominant-baseline="text-before-edge" font-family="Malgun Gothic, sans-serif" font-size="32" font-weight="700" fill="#172B4D">공개 공고</text>
+<text x="478" y="1000" dominant-baseline="text-before-edge" font-family="Malgun Gothic, sans-serif" font-size="25" font-weight="400" fill="#536782">분류·설명문·마스킹 사진</text>
+<text x="478" y="1043" dominant-baseline="text-before-edge" font-family="Malgun Gothic, sans-serif" font-size="25" font-weight="400" fill="#536782">공개 페이지에 게시</text>
+<polyline points="867,947 867,1091" fill="none" stroke="#DCE4EF" stroke-width="2"/>
+<text x="902" y="945" dominant-baseline="text-before-edge" font-family="Malgun Gothic, sans-serif" font-size="32" font-weight="700" fill="#172B4D">본인확인용 정보</text>
+<text x="902" y="1000" dominant-baseline="text-before-edge" font-family="Malgun Gothic, sans-serif" font-size="25" font-weight="400" fill="#536782">특징·확인 질문·답</text>
+<text x="902" y="1043" dominant-baseline="text-before-edge" font-family="Malgun Gothic, sans-serif" font-size="25" font-weight="400" fill="#536782">공개 공고와 분리 저장</text>
+<rect x="100" y="1195" width="2160" height="88" rx="18" fill="#E8EEF8" stroke="#E8EEF8" stroke-width="2"/>
+<text x="130" y="1222" dominant-baseline="text-before-edge" font-family="Malgun Gothic, sans-serif" font-size="29" font-weight="700" fill="#172B4D">정상 AI 호출: Sol 1회 + Luna 2회     |     분류 검토기 없음     |     게시 도구 권한: approval만</text>
+<text x="100" y="1311" dominant-baseline="text-before-edge" font-family="Malgun Gothic, sans-serif" font-size="18" font-weight="400" fill="#536782">현재 구현 기준 · 2026.12.04</text>
+</svg>

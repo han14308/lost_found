@@ -4,16 +4,53 @@
 - 대기 중인 건이 MAX_WAITING을 넘을 때만 새 요청을 막는다
 - 승인 대기는 interrupt로 멈춘 State가 checkpointer에 저장될 뿐이라 일꾼을 차지하지 않는다
 """
+import os
+import hashlib
+import socket
+from pathlib import Path
+import threading
 import time
 from concurrent.futures import ThreadPoolExecutor
 
-from agents.graph import graph
+import psycopg
+from psycopg.types.json import Jsonb
+
+from agents.graph import get_graph
+
+graph = get_graph()
 
 MAX_RUNNING = 5                                   # 동시에 돌리는 초안 작업 수 (초안 값, 평가 후 조정)
 MAX_WAITING = 100                                  # 대기열 상한. 넘으면 "잠시 후 다시"
 POOL = ThreadPoolExecutor(max_workers=MAX_RUNNING)
-JOBS: dict[str, dict] = {}                        # thread_id → 상태 (서버 메모리)
-# shortcut: JOBS·checkpointer가 메모리에 있어 서버를 다시 켜면 사라짐. 운영 전 DB(예: SqliteSaver)로 교체.
+DB_URL = os.environ["DATABASE_URL"]
+LOCK = threading.Lock()
+WORKER_ID = os.getenv("JOB_WORKER_ID") or hashlib.sha256(
+    f"{socket.gethostname()}:{Path(__file__).resolve().parents[1]}".encode()).hexdigest()[:24]
+
+
+def load() -> dict[str, dict]:
+    with psycopg.connect(DB_URL) as conn:
+        conn.execute("CREATE TABLE IF NOT EXISTS jobs (thread_id TEXT PRIMARY KEY, data JSONB NOT NULL)")
+        conn.execute("ALTER TABLE jobs ENABLE ROW LEVEL SECURITY")
+        conn.execute("""UPDATE jobs SET data = data || %s
+            WHERE data->>'status' IN ('queued','running') AND data->>'worker_owner' = %s""",
+            (Jsonb({"status": "failed", "error": "서버 재시작으로 처리가 중단됐습니다. 다시 등록해 주세요."}), WORKER_ID))
+        rows = conn.execute("SELECT data FROM jobs").fetchall()
+    return {data["thread_id"]: data for (data,) in rows}
+
+
+JOBS: dict[str, dict] = load()
+
+
+def update(thread_id: str, **fields) -> dict:
+    """develop의 jobs 구조에 저장하고, 커밋 성공 후 메모리 상태를 갱신한다."""
+    with LOCK:
+        job = {**JOBS.get(thread_id, {"thread_id": thread_id, "created": time.time(), "history": []}), **fields}
+        with psycopg.connect(DB_URL) as conn:
+            conn.execute("INSERT INTO jobs (thread_id,data) VALUES (%s,%s) "
+                         "ON CONFLICT (thread_id) DO UPDATE SET data=EXCLUDED.data", (thread_id, Jsonb(job)))
+        JOBS[thread_id] = job
+        return job
 
 
 def is_full() -> bool:
@@ -22,22 +59,24 @@ def is_full() -> bool:
 
 def submit(thread_id: str, graph_input, **meta):
     """작업을 대기열에 넣고 바로 돌아온다. graph_input은 처음 State 또는 Command(resume=...)."""
-    job = JOBS.setdefault(thread_id, {"thread_id": thread_id, "created": time.time()})
-    job.update(meta, status="queued", error=None)
+    update(thread_id, **meta, status="queued", error=None, worker_owner=WORKER_ID)
     POOL.submit(run, thread_id, graph_input)
 
 
+def add_history(thread_id: str, decision: dict):
+    update(thread_id, history=JOBS[thread_id].get("history", []) + [{"at": time.time(), **decision}])
+
+
 def run(thread_id: str, graph_input):
-    job = JOBS[thread_id]
-    job["status"] = "running"
     try:
+        update(thread_id, status="running")
         out = graph.invoke(graph_input, {"configurable": {"thread_id": thread_id}})
         hs = out.get("handoffs", [])                # 실제로 일을 넘긴 순서 (재추출은 registration_agent가 반복)
-        job["path"] = [h["from_agent"] for h in hs] + [hs[-1]["to_agent"]] if hs else []
-        job["item"] = out.get("item")
+        path = [h["from_agent"] for h in hs] + [hs[-1]["to_agent"]] if hs else []
+        update(thread_id, photo_path=out.get("masked_photo_path"))
         if "__interrupt__" in out:                # 담당자 결정을 기다리며 멈춤
-            job.update(out["__interrupt__"][0].value, status="waiting_approval")
+            update(thread_id, **out["__interrupt__"][0].value, path=path, item=out.get("item"), status="waiting_approval")
         else:                                     # published / discarded
-            job.update(status=out["status"], notice_id=out.get("notice_id"), draft=out.get("draft"))
+            update(thread_id, path=path, item=out.get("item"), status=out["status"], notice_id=out.get("notice_id"), draft=out.get("draft"))
     except Exception as e:                        # 실패해도 다른 작업은 계속 돈다
-        job.update(status="failed", error=f"{type(e).__name__}: {e}")
+        update(thread_id, status="failed", error=f"{type(e).__name__}: {e}")

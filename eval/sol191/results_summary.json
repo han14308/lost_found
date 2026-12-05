@@ -1,0 +1,40 @@
+{
+  "expected": 191,
+  "model": "gpt-6-sol",
+  "metric_policy": "Gold-supported 20 majors / 51 qualified subcategories; errors count as incorrect. Both arms rerun with same GPT-6 Sol settings.",
+  "baseline": {
+    "completed": 191,
+    "errors": 0,
+    "major": {
+      "correct": 170,
+      "accuracy": 0.8900523560209425,
+      "macro_f1": 0.8642464690606454,
+      "supported_classes": 20
+    },
+    "joint": {
+      "correct": 150,
+      "accuracy": 0.7853403141361257,
+      "macro_f1": 0.7387919526327832,
+      "supported_classes": 51
+    },
+    "mean_seconds": 3.225267015706806
+  },
+  "proposed": {
+    "completed": 191,
+    "errors": 0,
+    "major": {
+      "correct": 166,
+      "accuracy": 0.8691099476439791,
+      "macro_f1": 0.8514316180266341,
+      "supported_classes": 20
+    },
+    "joint": {
+      "correct": 151,
+      "accuracy": 0.7905759162303665,
+      "macro_f1": 0.7553827980298569,
+      "supported_classes": 51
+    },
+    "mean_seconds": 11.22823560209424
+  },
+  "complete": true
+}

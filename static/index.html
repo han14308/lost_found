@@ -3,175 +3,66 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>습득물 등록 | 경찰민원24 (제안 시안)</title>
+<title>습득물 검색 | 경찰민원24 (제안 시안)</title>
 <link rel="stylesheet" href="/style.css">
+<style>
+  .row-list { display:flex; flex-direction:column; gap:16px; }
+  .row-item { display:grid; grid-template-columns:150px minmax(0,1fr) minmax(0,1fr); gap:24px; border:1px solid var(--line); border-radius:12px; padding:24px; }
+  .row-item .thumb, .row-item .img-ready { width:150px; height:104px; object-fit:cover; border-radius:8px; }
+  .row-item h3 { margin:0 0 16px; font-size:19px; }
+  .row-item dl { margin:0; display:grid; grid-template-columns:auto 1fr; gap:6px 12px; font-size:16px; align-self:end; }
+  .row-item dt { font-weight:700; }
+  .row-item dd { margin:0; }
+  .row-item .more { grid-column:3; justify-self:end; color:var(--ink); text-decoration:none; }
+</style>
 </head>
 <body>
 <main class="inner">
   <div id="crumb"></div>
-  <div class="page-title-wrap"><h1 class="h-tit">습득물 등록<span class="tag-proposal">제안</span></h1></div>
+  <div class="page-title-wrap"><h1 class="h-tit">습득물 검색</h1></div>
   <div id="tabs"></div>
 
-  <div class="txt-box">
-    <p>습득물 정보를 입력하고 등록 버튼을 누르시면, 에이전트가 물품 유형별 기준에 맞춰 공고 초안을 만들어 드립니다. 처리되는 동안 다음 건을 계속 등록하실 수 있습니다.</p>
-    <hr>
-    <span class="text-primary">※ 매칭에 필요한 특징은 공개, 주인만 아는 특징은 본인확인용, 이름·번호 같은 식별 정보는 비공개로 나뉩니다. 습득자명은 공고에 올라가지 않습니다.</span>
-  </div>
-
-  <form id="form" class="form-area">
-    <div class="form-head">습득물 정보 입력</div>
-    <div class="form-body"><div class="form-grid">
-      <label>습득일자<span class="req">*</span></label><input type="date" name="date" required>
-      <label>습득자명<span class="req">*</span></label><input name="finder_name" placeholder="습득자 이름을 입력해주세요. (공고 비공개)" required>
-      <label>습득장소<span class="req">*</span></label><input class="full" name="place" placeholder="예) 2호선 강남역 3번 출구" required>
-      <label>물품 분류</label>
-      <div class="full">
-        <div class="pair"><select name="category_main" id="main"></select><select name="category_sub" id="sub"></select></div>
-        <div class="hint">모르면 비워 두세요. 에이전트가 고릅니다.</div>
-      </div>
-      <div class="div"></div>
-      <label>사진</label>
-      <div class="full">
-        <input type="file" name="photo" accept=".jpg,.jpeg,.png,.webp,.gif">
-        <div class="vlm">사진을 올리면 에이전트가 사진을 판독해 특징을 뽑습니다. 메모와 체크 사항은 사진에 안 보이는 것을 보탤 때 쓰세요. (jpg·png·webp·gif, 10MB 이하)</div>
-      </div>
-      <label>특징 메모</label>
-      <div class="full"><textarea name="memo" placeholder="눈에 보이는 특징을 자유롭게 입력해주세요. 예) 검정 장우산, 손잡이 나무, 끝에 노란 스티커"></textarea></div>
-      <label>체크 사항</label>
-      <div class="full checks" id="checks"></div>
-    </div>
-    <div class="btn-wrap"><button type="reset" class="krds-btn">초기화</button><button class="krds-btn primary">등록하기</button></div>
-    <div id="toast"></div>
-    </div>
-  </form>
-
-  <div class="list-top"><span>총 <em id="count">0</em>건의 등록 작업</span><span>동시에 3건 처리 · 나머지는 순서대로 대기</span></div>
-  <table class="tbl">
-    <thead><tr><th style="width:90px">등록</th><th>물품</th><th>습득장소</th><th style="width:120px">상태</th><th style="width:110px"></th></tr></thead>
-    <tbody id="jobs"><tr><td colspan="5" class="empty">아직 등록한 건이 없습니다.</td></tr></tbody>
-  </table>
-
-  <section id="review" class="review" hidden>
-    <h3>공고 초안 검토 <small id="rv-title" style="font-size:16px;font-weight:400;color:var(--sub)"></small></h3>
-    <div class="path" id="rv-path"></div>
-    <div id="rv-photo"></div>
-    <div id="rv-problems"></div>
-    <div id="rv-tocheck"></div>
-    <div class="rows">
-      <span class="h">물품명</span><input id="rv-name" style="grid-column:2 / 4">
-      <span class="h">분류</span><span id="rv-cat" style="grid-column:2 / 4"></span>
-    </div>
-    <div class="rows" id="rv-rows"></div>
-    <p class="hint" id="rv-private"></p>
-    <label style="display:block;margin-top:20px;font-weight:700;font-size:16px">수정 요청 코멘트</label>
-    <textarea id="rv-comment" style="margin-top:8px" placeholder="에이전트에게 다시 맡길 때 입력해주세요. 예) 색상은 검정이 아니라 남색, 브랜드는 확인 불가로"></textarea>
-    <div class="btn-wrap">
-      <button class="krds-btn danger" data-act="폐기">폐기</button>
-      <button class="krds-btn" data-act="수정요청">수정 요청 (에이전트 재작업)</button>
-      <button class="krds-btn" data-act="수정후승인">수정한 대로 승인</button>
-      <button class="krds-btn primary" data-act="승인">승인하고 게시</button>
-    </div>
-  </section>
-
   <h2 class="sec-tit">최근 등록된 습득물</h2>
-  <div class="cards" id="list"><p class="empty">아직 게시된 공고가 없습니다.</p></div>
+  <div class="cards" id="recent"><p class="empty">불러오는 중입니다.</p></div>
+
+
+  <h2 class="sec-tit" style="margin-top:40px">전체 습득물 <small>총 <em id="count" style="font-style:normal;color:var(--primary)">0</em>개</small></h2>
+  <div class="row-list" id="list"></div>
 </main>
 
 <script src="/common.js"></script>
 <script>
-const STATUS = { queued: "대기 중", running: "처리 중", waiting_approval: "승인 대기", published: "게시됨", discarded: "폐기", failed: "실패" };
-let jobsById = {}, reviewing = null;
-const shown = new Set();                           // 이미 카드로 그린 공고 번호
+// 등록 화면 아래 '최근 등록된 습득물'과 같은 읽기 API만 쓴다 (매칭·검색 로직과 무관)
+let ALL = [];
+const photo = (n, cls) => n.photo
+  ? `<img class="${cls}" src="${esc(n.photo)}" alt="${esc(n.item_name)}" onerror="this.outerHTML='<div class=img-ready>이미지 준비중입니다.</div>'">`
+  : '<div class="img-ready">이미지 준비중입니다.</div>';
 
-// ---- 등록: 바로 응답받고 다음 건 입력 ----
-fillCategories($("main"), $("sub")).then((checks) => {
-  $("checks").innerHTML = checks.map((c) => `<label><input type="checkbox" name="checks" value="${esc(c)}">${esc(c)}</label>`).join("");
-});
-const resetDate = () => { document.querySelector("[name=date]").value = today(); };
-resetDate();
-$("form").onreset = () => setTimeout(resetDate);
+const row = (n) => `<div class="row-item">${photo(n, "thumb")}
+  <div><h3>${esc(n.item_name)}</h3><dl>
+    <dt>분류</dt><dd>${esc([n.category, n.sub_category].filter(Boolean).join(" > "))}</dd>
+    <dt>습득 일자</dt><dd>${esc(n.date)}</dd></dl></div>
+  <div style="display:flex;flex-direction:column;justify-content:space-between"><dl>
+    <dt>습득 장소</dt><dd>${esc(n.place)}</dd>
+    <dt>보관 장소</dt><dd>${esc(n.org)}</dd>
+    <dt>연락처</dt><dd>${esc(n.tel || "-")}</dd></dl>
+    <a class="more" href="/notice.html?id=${encodeURIComponent(n.notice_id)}">자세히 보기 →</a></div></div>`;
 
-$("form").onsubmit = async (e) => {
-  e.preventDefault();
-  const res = await fetch("/api/drafts", { method: "POST", body: new FormData(e.target) });
-  const body = await res.json();
-  $("toast").className = "toast " + (res.ok ? "ok" : "err");
-  $("toast").textContent = res.ok ? "대기열에 넣었습니다. 다음 건을 등록하세요." : body.detail;
-  if (res.ok) { e.target.reset(); refresh(); }
-};
+function render() {
+  $("count").textContent = ALL.length.toLocaleString();
+  $("list").innerHTML = ALL.length ? ALL.map(row).join("") : '<p class="empty">게시된 습득물이 없습니다.</p>';
+}
 
-// ---- 작업 목록: 2초마다 상태 갱신 ----
-async function refresh() {
+async function load() {
   const jobs = await (await fetch("/api/drafts")).json();
-  jobsById = Object.fromEntries(jobs.map((j) => [j.thread_id, j]));
-  $("count").textContent = jobs.length;
-  if (!jobs.length) return;
-  $("jobs").innerHTML = jobs.map((j) => {
-    const time = new Date(j.created * 1000).toLocaleTimeString("ko-KR", { hour: "2-digit", minute: "2-digit" });
-    const name = j.draft?.notice?.item_name || j.item?.item_name || j.title;
-    const act = j.status === "waiting_approval" ? `<button class="krds-btn primary" onclick="openReview('${j.thread_id}')">검토</button>`
-      : j.status === "failed" ? `<span class="hint" title="${esc(j.error)}">오류 보기</span>` : "";
-    return `<tr><td>${time}</td><td>${esc(name)}</td><td>${esc(j.place)}</td>
-      <td><span class="badge b-${j.status}">${STATUS[j.status] || j.status}</span></td><td>${act}</td></tr>`;
-  }).join("");
-  if (reviewing && jobsById[reviewing]?.status !== "waiting_approval") closeReview();
-  jobs.filter((j) => j.status === "published" && !shown.has(j.notice_id)).forEach(addCard);
+  const ids = jobs.filter((j) => j.status === "published" && j.notice_id).map((j) => j.notice_id);
+  const res = await Promise.all(ids.map((id) => fetch(`/api/notices/${encodeURIComponent(id)}`).then((r) => r.json()).catch(() => null)));
+  ALL = res.filter((r) => r?.ok && r.data).map((r) => r.data).sort((a, b) => b.date.localeCompare(a.date));
+  $("recent").innerHTML = ALL.length ? ALL.slice(0, 4).map(noticeCard).join("") : '<p class="empty">아직 게시된 공고가 없습니다.</p>';
+  render();
 }
-setInterval(refresh, 2000);
-refresh();
 
-// ---- 검토: 담당자 4가지 결정 ----
-function openReview(id) {
-  const j = jobsById[id], d = j.draft;
-  reviewing = id;
-  $("rv-title").textContent = j.place;
-  $("rv-path").innerHTML = (j.path || []).map((p) => `<span>${esc(p)}</span>`).join(" → ") + (j.revisions ? ` <small>(수정 요청 ${j.revisions}회)</small>` : "");
-  $("rv-photo").innerHTML = j.photo_desc ? `<div class="tip"><b>사진 판독 결과</b><p style="margin:6px 0 0">${esc(j.photo_desc)}</p></div>` : "";
-  $("rv-problems").innerHTML = j.problems?.length ? `<div class="warn"><b>검증에서 해결되지 않은 문제</b><ul>${j.problems.map((p) => `<li>${esc(p)}</li>`).join("")}</ul></div>` : "";
-  $("rv-tocheck").innerHTML = j.to_check?.length ? `<div class="tip"><b>에이전트가 제안한 확인할 점</b><ul>${j.to_check.map((p) => `<li>${esc(p)}</li>`).join("")}</ul></div>` : "";
-  $("rv-name").value = d.notice.item_name;
-  $("rv-cat").textContent = [d.notice.category, d.notice.sub_category].filter(Boolean).join(" > ");
-  const row = (k, v, lv) => `<input value="${esc(k)}" data-k><input value="${esc(v)}" data-v>
-    <select data-lv><option ${lv === "공개" ? "selected" : ""}>공개</option><option ${lv === "본인확인용" ? "selected" : ""}>본인확인용</option><option>삭제</option></select>`;
-  $("rv-rows").innerHTML = '<span class="h">항목</span><span class="h">값</span><span class="h">공개 범위</span>' +
-    Object.entries(d.public).map(([k, v]) => row(k, v, "공개")).join("") +
-    Object.entries(d.verify).map(([k, v]) => row(k, v, "본인확인용")).join("");
-  $("rv-private").textContent = "비공개(저장·공개 안 함): " + ["습득자명", ...d.private].join(", ");
-  $("rv-comment").value = "";
-  $("review").hidden = false;
-  $("review").scrollIntoView({ behavior: "smooth" });
-}
-function closeReview() { reviewing = null; $("review").hidden = true; }
-
-document.querySelectorAll("#review [data-act]").forEach((b) => b.onclick = async () => {
-  const body = { action: b.dataset.act, item_name: $("rv-name").value, comment: $("rv-comment").value, public: {}, verify: {} };
-  const ks = $("rv-rows").querySelectorAll("[data-k]"), vs = $("rv-rows").querySelectorAll("[data-v]"), ls = $("rv-rows").querySelectorAll("[data-lv]");
-  ks.forEach((k, i) => {
-    if (!k.value.trim() || ls[i].value === "삭제") return;
-    body[ls[i].value === "공개" ? "public" : "verify"][k.value.trim()] = vs[i].value;
-  });
-  if (body.action === "수정요청" && !body.comment.trim()) return alert("수정 요청 코멘트를 입력해주세요.");
-  if (body.action === "폐기" && !confirm("이 건을 게시하지 않고 끝낼까요?")) return;
-  const res = await fetch(`/api/drafts/${reviewing}/decision`, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body) });
-  if (!res.ok) return alert((await res.json()).detail);
-  closeReview();
-  refresh();
-});
-
-// ---- 최근 등록된 습득물: MCP Resource로 다시 읽어 카드로 (경찰민원24 카드 모양) ----
-async function addCard(j) {
-  shown.add(j.notice_id);
-  const n = (await (await fetch(`/api/notices/${j.notice_id}`)).json()).data;
-  $("list").querySelector(".empty")?.remove();
-  const feats = Object.entries(n.features || {}).map(([k, v]) => `${esc(k)} ${esc(v)}`).join(" · ");
-  $("list").insertAdjacentHTML("afterbegin", `<div class="card"><div class="img-ready">이미지 준비중입니다.</div>
-    <div class="card-tit">${esc(n.item_name)}</div>
-    <div class="kv"><strong>분류</strong><span>${esc([n.category, n.sub_category].filter(Boolean).join(" > "))}</span></div>
-    <div class="kv" style="border:0;padding:8px 0 0"><strong>습득일자</strong><span>${esc(n.date)}</span></div>
-    <div class="kv"><strong>습득장소</strong><span>${esc(n.place)}</span></div>
-    <p class="hint">${feats}</p>
-    <a class="more" href="/notice.html?id=${encodeURIComponent(n.notice_id)}" style="text-decoration:none">자세히 보기</a></div>`);
-}
+load().catch(() => { $("recent").innerHTML = ""; $("list").innerHTML = '<p class="empty">습득물 목록을 불러오지 못했습니다.</p>'; });
 </script>
 </body>
 </html>
