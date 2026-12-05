@@ -31,6 +31,13 @@
 ## Contributors
 
 [![Contributors](https://contrib.rocks/image?repo=sSFireFoxSs/lost_found)](https://github.com/sSFireFoxSs/lost_found/graphs/contributors)
+
+| 이름 | 담당 영역 | 주요 구현 내용 |
+|---|---|---|
+| 김승주 | OCR 및 습득물 공고 등록 파이프라인 | 이미지 내 텍스트 추출·개인정보 마스킹, 습득자 공고 등록 파이프라인 구현 |
+| 우수현 | 검색 파이프라인 | 분실물 정보 기반 검색, 검색 후보 통합 및 유사도 기반 결과 정렬 구현 |
+| 한석희 | 이미지 인식·공고 등록 파이프라인 및 챗봇 에이전트 | 이미지 기반 물품 분류·특징 추출 및 공고 등록 파이프라인 구현, 멀티턴 접수 에이전트와 카카오톡·텔레그램 봇 연동 |
+
 ---
 
 ## 1. 어떤 문제를 푸나요
