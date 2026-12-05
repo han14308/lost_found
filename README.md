@@ -367,3 +367,8 @@ PostgreSQL이 필요한 테스트(카카오 · 텔레그램)는 `TEST_DATABASE_U
 | [collector/README.md](collector/README.md) | 경찰청 습득물 사진 수집과 검수 데이터셋 |
 | [app/BATCH_REVIEW.md](app/BATCH_REVIEW.md) | 일괄 등록 검토 |
 | [docs/classification-history.md](docs/classification-history.md) | 과거 분류 실험 이력 (현재 기본 경로 아님) |
+
+
+## Contributors
+
+[![Contributors](https://contrib.rocks/image?repo=sSFireFoxSs/lost_found)](https://github.com/sSFireFoxSs/lost_found/graphs/contributors)
