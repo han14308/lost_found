@@ -3,11 +3,15 @@ const $ = (id) => document.getElementById(id);
 const esc = (s) => String(s ?? "").replace(/[&<>"]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c]));
 const today = () => new Date().toLocaleDateString("sv-SE");   // 로컬(한국) 날짜 YYYY-MM-DD
 
-const PAGES = [["/", "습득물 등록"], ["/lost_new.html", "분실물 신고"], ["/lost.html", "분실물 확인"]];
+const PAGES = [["/", "습득물 검색"], ["/register.html", "습득물 등록"], ["/lost_new.html", "분실물 신고"], ["/lost.html", "분실물 확인"]];
 const ICON = {
   search: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="11" cy="11" r="7"/><path d="M20 20l-4-4"/></svg>',
   login: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M10 17l5-5-5-5M15 12H3M14 4h5v16h-5"/></svg>',
 };
+
+// 시연용 로그인: 서버·DB 없이 브라우저에 아이디만 기억 (login.html)
+const USER = localStorage.getItem("demoUser");
+function logout() { localStorage.removeItem("demoUser"); location.href = "/login.html"; }
 
 function renderChrome() {
   const here = location.pathname === "/index.html" ? "/" : location.pathname;
@@ -19,7 +23,7 @@ function renderChrome() {
         <div class="header-utility"><span>누리집 안내지도</span><span>글자·화면 설정</span><span>Language</span></div>
         <div class="header-branding">
           <a class="logo" href="/" aria-label="경찰민원24 (제안 시안)"></a>
-          <div class="header-actions"><button class="btn-navi">${ICON.search}통합검색</button><button class="btn-navi">${ICON.login}로그인</button></div>
+          <div class="header-actions"><button class="btn-navi">${ICON.search}통합검색</button>${USER ? `<button class="btn-navi" onclick="logout()">${ICON.login}${esc(USER)}님 로그아웃</button>` : `<a class="btn-navi" href="/login.html">${ICON.login}로그인</a>`}</div>
         </div>
       </div>
       <nav class="main-menu"><div class="inner"><ul class="gnb">
