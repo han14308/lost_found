@@ -28,7 +28,9 @@
 습득물 사진 + 장소 · 날짜  ──▶  분류 · 특징 · 가리기 · 공고 문장 (LangGraph)  ──▶  담당자 승인  ──▶  공고 게시 (MCP)
 분실자의 말 「파란 헤드폰 잃어버렸어요」  ──▶  하이브리드 검색 + 재정렬  ──▶  비슷한 공고 후보
 ```
+## Contributors
 
+[![Contributors](https://contrib.rocks/image?repo=sSFireFoxSs/lost_found)](https://github.com/sSFireFoxSs/lost_found/graphs/contributors)
 ---
 
 ## 1. 어떤 문제를 푸나요
@@ -369,6 +371,4 @@ PostgreSQL이 필요한 테스트(카카오 · 텔레그램)는 `TEST_DATABASE_U
 | [docs/classification-history.md](docs/classification-history.md) | 과거 분류 실험 이력 (현재 기본 경로 아님) |
 
 
-## Contributors
 
-[![Contributors](https://contrib.rocks/image?repo=sSFireFoxSs/lost_found)](https://github.com/sSFireFoxSs/lost_found/graphs/contributors)
